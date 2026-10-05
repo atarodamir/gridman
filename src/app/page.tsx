@@ -1,4 +1,3 @@
-import { db } from "@/lib/db";
 import Image from "next/image";
 import { Hero } from "@/components/hero";
 import { SiteHeader } from "@/components/site-header";
@@ -13,6 +12,14 @@ import { LivePriceTicker } from "@/components/live-stats";
 import { Recommender } from "@/components/recommender";
 import { ImageSearch } from "@/components/image-search";
 import { AiGuideGenerator } from "@/components/ai-guide-generator";
+import {
+  PRODUCTS,
+  BRANDS,
+  CATEGORIES,
+  BLOG_POSTS,
+  BUNDLES_STATIC,
+  type StaticProduct,
+} from "@/lib/static-data";
 import { NewsletterSignup } from "@/components/newsletter-signup";
 import { RecentlyViewed } from "@/components/recently-viewed";
 import { StockCountdown } from "@/components/stock-countdown";
@@ -96,165 +103,24 @@ export const metadata: Metadata = {
   },
 };
 
-interface DbProduct extends ProductCardData {
-  brand: { name: string } | null;
-  category: { name: string; slug: string } | null;
-}
+// ─── Static data (no database needed — works on Vercel without DATABASE_URL) ──
+// All product/brand/category/blog/bundle data is imported from static-data.ts.
+// This makes the homepage fully static: no database connection required at build
+// or runtime. API routes (chat, ai-guide, etc.) still use the database if
+// DATABASE_URL is set, but the homepage renders regardless.
 
-// All data-fetching functions are wrapped in try/catch so the build
-// succeeds even if the database is unreachable (e.g. on Vercel without
-// DATABASE_URL configured). Returns empty arrays / null on failure.
-
-async function getFeaturedProducts(): Promise<DbProduct[]> {
-  try {
-    const rows = await db.product.findMany({
-      where: { isAvailable: true, isFeatured: true },
-      include: { brand: true, category: true },
-      orderBy: [{ updatedAt: "desc" }],
-      take: 4,
-    });
-    return rows as unknown as DbProduct[];
-  } catch {
-    return [];
-  }
-}
-
-async function getAllProducts(): Promise<DbProduct[]> {
-  try {
-    const rows = await db.product.findMany({
-      where: { isAvailable: true },
-      include: { brand: true, category: true },
-      orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
-      take: 6,
-    });
-    return rows as unknown as DbProduct[];
-  } catch {
-    return [];
-  }
-}
-
-async function getBlogPosts() {
-  try {
-    return await db.blogPost.findMany({
-      where: { published: true },
-      orderBy: { publishedAt: "desc" },
-      take: 2,
-    });
-  } catch {
-    return [];
-  }
-}
-
-async function getCategories() {
-  try {
-    return await db.category.findMany({
-      include: { _count: { select: { products: true } } },
-    });
-  } catch {
-    return [];
-  }
-}
-
-async function getBrands() {
-  try {
-    return await db.brand.findMany({
-      include: { _count: { select: { products: true } } },
-    });
-  } catch {
-    return [];
-  }
-}
-
-// Daily deal — product with highest discount
-async function getDailyDeal(): Promise<DealProduct | null> {
-  try {
-    const rows = await db.product.findMany({
-      where: { isAvailable: true, discountPrice: { not: null } },
-      include: { brand: true },
-      orderBy: { updatedAt: "desc" },
-      take: 1,
-    });
-    return (rows[0] as unknown as DealProduct) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-// New arrivals — 6 most recently added products
-async function getNewArrivals(): Promise<SimpleProduct[]> {
-  try {
-    const rows = await db.product.findMany({
-      where: { isAvailable: true },
-      include: { brand: true },
-      orderBy: { createdAt: "desc" },
-      take: 8,
-    });
-    return rows as unknown as SimpleProduct[];
-  } catch {
-    return [];
-  }
-}
-
-// Best sellers — sorted by ratingCount (most reviews = most sales) + in stock
-async function getBestSellers(): Promise<SimpleProduct[]> {
-  try {
-    const rows = await db.product.findMany({
-      where: { isAvailable: true, stock: { gt: 0 } },
-      include: { brand: true },
-      orderBy: [{ ratingCount: "desc" }, { ratingAvg: "desc" }],
-      take: 8,
-    });
-    return rows.map((p, i) => ({
-      ...(p as unknown as SimpleProduct),
-      rank: i + 1,
-    }));
-  } catch {
-    return [];
-  }
-}
-
-// Active bundles with items expanded
-async function getBundles(): Promise<Bundle[]> {
-  try {
-    const bundles = await db.bundle.findMany({
-      where: { active: true },
-      orderBy: { createdAt: "desc" },
-      take: 3,
-    });
-    if (bundles.length === 0) return [];
-    const expanded = await Promise.all(
-      bundles.map(async (b) => {
-        let items: { productId: string; quantity: number }[] = [];
-        try {
-          items = JSON.parse(b.items);
-        } catch {
-          items = [];
-        }
-        const ids = items.map((i) => i.productId);
-        const products = await db.product.findMany({
-          where: { id: { in: ids } },
-          select: { id: true, name: true, slug: true, images: true, price: true },
-        });
-        return {
-          id: b.id,
-          name: b.name,
-          slug: b.slug,
-          description: b.description,
-          discountPercent: b.discountPercent,
-          price: b.price,
-          image: b.image,
-          items: items.map((it) => {
-            const p = products.find((x) => x.id === it.productId);
-            return p ? { productId: it.productId, quantity: it.quantity, product: p } : null;
-          }).filter(Boolean) as Bundle["items"],
-        } satisfies Bundle;
-      })
-    );
-    return expanded;
-  } catch {
-    return [];
-  }
-}
+const featured = PRODUCTS.filter((p) => p.isFeatured).slice(0, 4) as StaticProduct[];
+const allProducts = PRODUCTS as StaticProduct[];
+const posts = BLOG_POSTS;
+const categories = CATEGORIES;
+const brands = BRANDS;
+const dailyDeal = (PRODUCTS.find((p) => p.discountPrice) ?? null) as DealProduct | null;
+const bundles = BUNDLES_STATIC;
+const newArrivals = [...PRODUCTS].reverse().slice(0, 8) as SimpleProduct[];
+const bestSellers = [...PRODUCTS]
+  .sort((a, b) => b.ratingCount - a.ratingCount)
+  .slice(0, 8)
+  .map((p, i) => ({ ...p, rank: i + 1 })) as SimpleProduct[];
 
 const FAQ_ITEMS = [
   {
@@ -314,19 +180,7 @@ const FAQ_ITEMS = [
   },
 ];
 
-export default async function Home() {
-  const [featured, allProducts, posts, categories, brands, dailyDeal, bundles, newArrivals, bestSellers] = await Promise.all([
-    getFeaturedProducts(),
-    getAllProducts(),
-    getBlogPosts(),
-    getCategories(),
-    getBrands(),
-    getDailyDeal(),
-    getBundles(),
-    getNewArrivals(),
-    getBestSellers(),
-  ]);
-
+export default function Home() {
   const heroProduct = featured[0] ?? allProducts[0];
   const heroImage =
     (heroProduct && JSON.parse(heroProduct.images)[0]) || "/logo.svg";

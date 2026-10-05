@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ZAI from "z-ai-web-dev-sdk";
-import { db } from "@/lib/db";
+import { PRODUCTS, BRANDS } from "@/lib/static-data";
 import { SITE } from "@/lib/seo";
 
 export const runtime = "nodejs";
@@ -11,27 +11,19 @@ interface ChatMessage {
   content: string;
 }
 
-// Build a system prompt that primes the LLM with ApplePlus catalog + policies
-async function buildSystemPrompt(): Promise<string> {
-  const [featured, brands, faqSettings] = await Promise.all([
-    db.product.findMany({
-      where: { isAvailable: true },
-      include: { brand: true },
-      orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
-      take: 8,
-    }),
-    db.brand.findMany({ select: { name: true, slug: true } }),
-    null,
-  ]);
-
+// Build a system prompt using static data (no database needed)
+function buildSystemPrompt(): string {
+  const featured = PRODUCTS.slice(0, 8);
   const catalog = featured
     .map(
       (p) =>
         `• ${p.name} — برند: ${p.brand?.name ?? "نامشخص"}، قیمت: ${Math.round(
-          Number(p.discountPrice ?? p.price) / 10
+          (p.discountPrice ?? p.price) / 10
         ).toLocaleString("fa-IR")} تومان، گارانتی ${p.warrantyMonths} ماهه، ${p.stock > 0 ? "موجود" : "ناموجود"}`
     )
     .join("\n");
+
+  const brandNames = BRANDS.map((b) => b.name).join("، ");
 
   return `تو دستیار هوشمند فروشگاه موبایل ApplePlus اصفهان هستی. وظیفه تو کمک به مشتری برای انتخاب گوشی مناسب، توضیح مشخصات، مقایسه مدل‌ها و پاسخ به سوالات مربوط به خرید، گارانتی و ارسال است.
 
@@ -48,7 +40,7 @@ async function buildSystemPrompt(): Promise<string> {
 محصولات کلیدی موجود:
 ${catalog}
 
-برندهای فعال: ${brands.map((b) => b.name).join("، ")}
+برندهای فعال: ${brandNames}
 
 قوانین پاسخ:
 ۱. فقط به فارسی محاوره‌ای و مودبانه پاسخ بده.
@@ -78,7 +70,7 @@ export async function POST(req: NextRequest) {
     const history = body.messages.slice(-12);
 
     const zai = await ZAI.create();
-    const systemPrompt = await buildSystemPrompt();
+    const systemPrompt = buildSystemPrompt();
 
     const completion = await zai.chat.completions.create({
       messages: [

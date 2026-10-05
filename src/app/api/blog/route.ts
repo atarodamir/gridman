@@ -1,11 +1,7 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { BLOG_POSTS } from "@/lib/static-data";
 
+// GET /api/blog — published blog posts (static data)
 export async function GET() {
-  const posts = await db.blogPost.findMany({
-    where: { published: true },
-    orderBy: { publishedAt: "desc" },
-    take: 10,
-  });
-  return NextResponse.json({ posts });
+  return NextResponse.json({ posts: BLOG_POSTS });
 }

@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { BRANDS } from "@/lib/static-data";
 
+// GET /api/brands — all brands (static data)
 export async function GET() {
-  const brands = await db.brand.findMany({
-    include: { _count: { select: { products: true } } },
-    orderBy: { name: "asc" },
-  });
-  return NextResponse.json({ brands });
+  return NextResponse.json({ brands: BRANDS });
 }

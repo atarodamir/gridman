@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ZAI from "z-ai-web-dev-sdk";
-import { db } from "@/lib/db";
+import { PRODUCTS } from "@/lib/static-data";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,27 +15,20 @@ export async function POST(req: NextRequest) {
       priorities?: string[];
       usage?: string;
     };
-    const budget = body.budget ?? 50000000;
+    const budget = body.budget ?? 3000000000;
     const priorities = body.priorities ?? [];
     const usage = body.usage ?? "عمومی";
 
-    // Filter products within budget
-    const candidates = await db.product.findMany({
-      where: {
-        isAvailable: true,
-        OR: [
-          { price: { lte: budget } },
-          { discountPrice: { lte: budget } },
-        ],
-      },
-      include: { brand: true },
-      take: 12,
-    });
+    // Filter products within budget (static data — no database needed)
+    const candidates = PRODUCTS.filter(
+      (p) => (p.discountPrice ?? p.price) <= budget
+    ).slice(0, 12);
 
     if (candidates.length === 0) {
       return NextResponse.json({
-        guide: "متاسفم، با این بودجه محصولی در ApplePlus پیدا نشد. لطفاً بودجه را افزایش دهید.",
+        intro: "متاسفم، با این بودجه محصولی در ApplePlus پیدا نشد. لطفاً بودجه را افزایش دهید.",
         matches: [],
+        tips: [],
       });
     }
 
@@ -43,7 +36,7 @@ export async function POST(req: NextRequest) {
       .map(
         (p, i) =>
           `${i + 1}. ${p.name} — برند ${p.brand?.name ?? ""}، قیمت ${Math.round(
-            Number(p.discountPrice ?? p.price) / 10
+            (p.discountPrice ?? p.price) / 10
           ).toLocaleString("fa-IR")} تومان، ${p.description.slice(0, 100)}`
       )
       .join("\n");

@@ -1,12 +1,10 @@
 import type { MetadataRoute } from "next";
-import { db } from "@/lib/db";
+import { PRODUCTS, BRANDS, BLOG_POSTS } from "@/lib/static-data";
 
-// Dynamic sitemap with real lastModified from DB.
-// All DB queries are wrapped in try/catch so the build succeeds even
-// without a database connection (e.g. on Vercel before DATABASE_URL is set).
-export const revalidate = 3600;
+// Static sitemap — no database needed.
+// All product, blog, and brand URLs are generated from static-data.ts.
 
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://appleplus.ir";
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -19,50 +17,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/used-phone`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.5 },
   ];
 
-  let productPages: MetadataRoute.Sitemap = [];
-  try {
-    const products = await db.product.findMany({
-      where: { isAvailable: true },
-      select: { slug: true, updatedAt: true },
-    });
-    productPages = products.map((p) => ({
-      url: `${baseUrl}/products/${p.slug}`,
-      lastModified: p.updatedAt,
-      changeFrequency: "daily" as const,
-      priority: 0.8,
-    }));
-  } catch {
-    // DB unavailable — return static pages only
-  }
+  const productPages: MetadataRoute.Sitemap = PRODUCTS.map((p) => ({
+    url: `${baseUrl}/products/${p.slug}`,
+    lastModified: new Date(),
+    changeFrequency: "daily" as const,
+    priority: 0.8,
+  }));
 
-  let postPages: MetadataRoute.Sitemap = [];
-  try {
-    const posts = await db.blogPost.findMany({
-      where: { published: true },
-      select: { slug: true, updatedAt: true },
-    });
-    postPages = posts.map((p) => ({
-      url: `${baseUrl}/blog/${p.slug}`,
-      lastModified: p.updatedAt,
-      changeFrequency: "weekly" as const,
-      priority: 0.6,
-    }));
-  } catch {
-    // DB unavailable
-  }
+  const postPages: MetadataRoute.Sitemap = BLOG_POSTS.map((p) => ({
+    url: `${baseUrl}/blog/${p.slug}`,
+    lastModified: new Date(p.publishedAt),
+    changeFrequency: "weekly" as const,
+    priority: 0.6,
+  }));
 
-  let brandPages: MetadataRoute.Sitemap = [];
-  try {
-    const brands = await db.brand.findMany({ select: { slug: true, updatedAt: true } });
-    brandPages = brands.map((b) => ({
-      url: `${baseUrl}/brands/${b.slug}`,
-      lastModified: b.updatedAt,
-      changeFrequency: "weekly" as const,
-      priority: 0.5,
-    }));
-  } catch {
-    // DB unavailable
-  }
+  const brandPages: MetadataRoute.Sitemap = BRANDS.map((b) => ({
+    url: `${baseUrl}/brands/${b.slug}`,
+    lastModified: new Date(),
+    changeFrequency: "weekly" as const,
+    priority: 0.5,
+  }));
 
   return [...staticPages, ...productPages, ...postPages, ...brandPages];
 }
