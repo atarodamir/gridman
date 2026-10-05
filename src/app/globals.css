@@ -1,0 +1,378 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/vazirmatn/index.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --radius: 0.875rem;
+  --background: oklch(0.995 0.002 250);   /* near white with cool tint */
+  --foreground: oklch(0.18 0.005 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.005 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.005 250);
+  /* Apple blue #0071e3 -> oklch approximation */
+  --primary: oklch(0.55 0.22 256);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.965 0.01 250);
+  --secondary-foreground: oklch(0.25 0.02 256);
+  --muted: oklch(0.965 0.005 250);
+  --muted-foreground: oklch(0.48 0.01 250);
+  /* Orange accent #ff6b00 */
+  --accent: oklch(0.70 0.19 42);
+  --accent-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.92 0.005 250);
+  --input: oklch(0.92 0.005 250);
+  --ring: oklch(0.55 0.22 256);
+  --chart-1: oklch(0.55 0.22 256);
+  --chart-2: oklch(0.70 0.19 42);
+  --chart-3: oklch(0.65 0.15 165);
+  --chart-4: oklch(0.55 0.13 290);
+  --chart-5: oklch(0.75 0.18 80);
+  --sidebar: oklch(0.99 0.002 250);
+  --sidebar-foreground: oklch(0.18 0.005 250);
+  --sidebar-primary: oklch(0.55 0.22 256);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.965 0.005 250);
+  --sidebar-accent-foreground: oklch(0.25 0.02 256);
+  --sidebar-border: oklch(0.92 0.005 250);
+  --sidebar-ring: oklch(0.55 0.22 256);
+}
+
+.dark {
+  --background: oklch(0.145 0.005 250);
+  --foreground: oklch(0.97 0.005 250);
+  --card: oklch(0.19 0.008 250);
+  --card-foreground: oklch(0.97 0.005 250);
+  --popover: oklch(0.19 0.008 250);
+  --popover-foreground: oklch(0.97 0.005 250);
+  --primary: oklch(0.62 0.20 256);
+  --primary-foreground: oklch(0.10 0.01 250);
+  --secondary: oklch(0.24 0.01 250);
+  --secondary-foreground: oklch(0.97 0.005 250);
+  --muted: oklch(0.24 0.01 250);
+  --muted-foreground: oklch(0.70 0.01 250);
+  --accent: oklch(0.70 0.19 42);
+  --accent-foreground: oklch(0.10 0.01 250);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.62 0.20 256);
+  --chart-1: oklch(0.62 0.20 256);
+  --chart-2: oklch(0.70 0.19 42);
+  --chart-3: oklch(0.65 0.15 165);
+  --chart-4: oklch(0.55 0.13 290);
+  --chart-5: oklch(0.75 0.18 80);
+  --sidebar: oklch(0.19 0.008 250);
+  --sidebar-foreground: oklch(0.97 0.005 250);
+  --sidebar-primary: oklch(0.62 0.20 256);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.24 0.01 250);
+  --sidebar-accent-foreground: oklch(0.97 0.005 250);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.62 0.20 256);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv01", "cv02";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Better focus visible */
+  :focus-visible {
+    @apply outline-2 outline-ring outline-offset-2;
+  }
+}
+
+/* Custom scrollbar for long lists */
+.ap-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.ap-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ap-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+.ap-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* Subtle floating animation */
+@keyframes ap-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.ap-float {
+  animation: ap-float 6s ease-in-out infinite;
+}
+
+/* Gradient text helper */
+.ap-gradient-text {
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Glass effect */
+.ap-glass {
+  background: color-mix(in oklch, var(--background) 70%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* ─── Print stylesheet ───────────────────────────────────────────────
+ * Goal: a clean black-on-white printable catalog. Components can opt-out
+ * by adding the `.ap-no-print` hook to their root. We also defensively
+ * hide the site chrome (header/footer/chatbot/compare bar/search/theme
+ * toggle/cart drawer) by tag/role/aria so existing markup works without
+ * requiring code changes everywhere.
+ * ─────────────────────────────────────────────────────────────────── */
+@media print {
+  /* Force light theme regardless of user preference so prints are legible */
+  :root,
+  .dark {
+    --background: oklch(1 0 0) !important;
+    --foreground: oklch(0.1 0 0) !important;
+    --card: oklch(1 0 0) !important;
+    --card-foreground: oklch(0.1 0 0) !important;
+    --muted: oklch(0.95 0 0) !important;
+    --muted-foreground: oklch(0.3 0 0) !important;
+    --border: oklch(0.85 0 0) !important;
+    --primary: oklch(0.2 0 0) !important;
+    --primary-foreground: oklch(1 0 0) !important;
+    --accent: oklch(0.3 0 0) !important;
+    --accent-foreground: oklch(1 0 0) !important;
+    color-scheme: light !important;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+
+  /* Page setup: A4 margins + top/bottom space for the print header/footer */
+  @page {
+    margin: 1.5cm 1.5cm 2cm;
+  }
+
+  /* Print-only header strip (site name + date via body::before) */
+  body::before {
+    content: "ApplePlus — مرجع موبایل اصفهان";
+    display: block;
+    text-align: center;
+    font-weight: 700;
+    font-size: 12pt;
+    padding-bottom: 0.4em;
+    margin-bottom: 0.8cm;
+    border-bottom: 1pt solid #000;
+  }
+
+  /* Print-only date footer */
+  body::after {
+    content: "تاریخ چاپ: " counter(page) " از " counter(pages);
+    display: block;
+    text-align: center;
+    font-size: 9pt;
+    color: #444;
+    margin-top: 1cm;
+    border-top: 1pt solid #999;
+    padding-top: 0.4em;
+  }
+
+  /* Universal opt-out hook — components add this to hide themselves */
+  .ap-no-print,
+  .ap-no-print * {
+    display: none !important;
+  }
+
+  /* Site chrome — hidden by tag/role/aria-label so existing markup works */
+  header,
+  footer,
+  [data-vaul-drawer],
+  [role="dialog"],
+  [aria-label*="دستیار"],
+  [aria-label="روشن"],
+  [aria-label="تاریک"],
+  [aria-label="سبد خرید"],
+  [aria-label="منو"],
+  [aria-label="پاک کردن"],
+  [aria-label="افزودن به علاقه‌مندی"],
+  [aria-label="حذف از علاقه‌مندی"],
+  [aria-label*="مقایسه"],
+  [aria-label="جستجوی محصولات"] {
+    display: none !important;
+  }
+
+  /* Floating widgets (chatbot button, compare bar, live ticker) — kill them */
+  [class*="fixed bottom-5"],
+  [class*="fixed bottom-24"] {
+    display: none !important;
+  }
+
+  /* Strip shadows, transitions, and decorative effects */
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Force black-on-white for cards & text, no rounded corners wasted on ink */
+  .ap-glass {
+    background: #fff !important;
+  }
+
+  /* Product grid — clean 2-column layout for print */
+  .ap-print-grid,
+  .ap-print-grid > * {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Images: keep them crisp, contained, never overflow the page */
+  img,
+  picture,
+  svg {
+    max-width: 100% !important;
+    page-break-inside: avoid;
+  }
+
+  /* Links: show the URL for external links (helps readers follow up) */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 9pt;
+    color: #444;
+  }
+
+  /* Avoid breaking product cards / blog cards across pages */
+  article,
+  .rounded-xl,
+  [class*="grid-cols-"] > * {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Headings: keep with following content */
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Optional: a component-rendered print header (visible only in print) */
+  .ap-print-header {
+    display: block !important;
+    text-align: center;
+    font-weight: 700;
+    margin-bottom: 0.6cm;
+    border-bottom: 1pt solid #000;
+    padding-bottom: 0.3em;
+  }
+}
+
+/* Visible-only-when-printing element: hidden on screen */
+.ap-print-header {
+  display: none;
+}
+
+/* ─── Reduced-motion support ─────────────────────────────────────────
+ * Respects the user's OS-level "Reduce motion" preference.
+ * Disables framer-motion's enter/exit transitions (via *:not selector
+ * isn't enough — framer-motion injects inline transform/opacity; we
+ * neutralize the keyframes & the helper classes), shortens all CSS
+ * transitions to ~0ms so the UI still feels responsive without flashing,
+ * and disables the decorative `ap-float` animation.
+ * ─────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Disable the decorative floating animation */
+  .ap-float {
+    animation: none !important;
+  }
+
+  /* Neutralize framer-motion's initial/exit transform+opacity (visible end-state) */
+  [style*="opacity:0"],
+  [style*="opacity: 0"] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+

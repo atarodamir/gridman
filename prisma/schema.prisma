@@ -1,0 +1,311 @@
+// ApplePlus — Prisma schema
+// Mobile phone e-commerce store (Isfahan, ApplePlus)
+// Learn more: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users & Auth ────────────────────────────────────────────────
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String?
+  role      String   @default("customer") // customer | admin
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]
+  reviews   Review[]
+  cartItems CartItem[]
+}
+
+// ─── Catalog ──────────────────────────────────────────────────────
+model Brand {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  logo        String?
+  description String?
+  country     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  parentId    String?
+  description String?
+  icon        String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  products    Product[]
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  sku            String   @unique
+  description    String
+  longDescription String?
+  price          BigInt   // in Rial (1 Toman = 10 Rial)
+  discountPrice  BigInt?
+  stock          Int      @default(0)
+  currency       String   @default("IRR")
+  condition      String   @default("new") // new | used | refurbished
+  priceValidUntil DateTime?
+  isFeatured     Boolean  @default(false)
+  isAvailable    Boolean  @default(true)
+  warrantyMonths Int      @default(18)
+  images         String   // JSON array of image URLs (SQLite has no native list)
+  specs          String   // JSON: { key: value, ... }
+  ratingAvg      Float    @default(0)
+  ratingCount    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  brandId        String?
+  brand          Brand?   @relation(fields: [brandId], references: [id])
+  categoryId     String?
+  category       Category? @relation(fields: [categoryId], references: [id])
+
+  reviews        Review[]
+  orderItems     OrderItem[]
+  cartItems      CartItem[]
+  priceHistory   PriceHistory[]
+  warranties     Warranty[]
+  priceAlerts    PriceAlert[]
+  stockAlerts    StockAlert[]
+}
+
+// ─── Price History (for price-drop charts) ───────────────────
+model PriceHistory {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price     BigInt
+  date      DateTime @default(now())
+}
+
+// ─── Orders & Cart ───────────────────────────────────────────────
+model Order {
+  id            String   @id @default(cuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  total         BigInt
+  status        String   @default("pending") // pending | paid | shipped | delivered | cancelled
+  address       String?
+  phone         String?
+  itemsJson     String   // snapshot of items
+  trackingCode  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         OrderItem[]
+  tracking      OrderTracking[]
+}
+
+model OrderItem {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  price     BigInt  // unit price snapshot
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int
+  createdAt DateTime @default(now())
+}
+
+// ─── Reviews (E-E-A-T) ──────────────────────────────────────────
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  author    String
+  rating    Int      // 1-5
+  comment   String
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// ─── Blog (E-E-A-T + AIO content) ──────────────────────────────
+model BlogPost {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String   @unique
+  excerpt     String
+  content     String   // markdown
+  cover       String?
+  author      String
+  authorBio   String?
+  publishedAt DateTime?
+  updatedAt   DateTime @updatedAt
+  published   Boolean  @default(false)
+  tags        String?  // JSON array
+  readMinutes Int      @default(5)
+  createdAt   DateTime @default(now())
+}
+
+// ─── Used Phone Estimator ──────────────────────────────────────
+model UsedPhoneRequest {
+  id             String   @id @default(cuid())
+  name           String
+  phone          String
+  brand          String
+  model          String
+  storage        String?
+  condition      String   // like-new | good | fair | broken
+  estimatedPrice BigInt?
+  status         String   @default("pending")
+  createdAt      DateTime @default(now())
+}
+
+// ─── Settings ──────────────────────────────────────────────────
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+// ─── Coupons (BATCH-ECOM-DB Task 51) ──────────────────────────
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  type        String    // "percent" | "fixed"
+  value       BigInt   // percent (1-100) or fixed rial amount
+  minPurchase BigInt   @default(0)
+  maxUses     Int       @default(1000)
+  usedCount   Int       @default(0)
+  expiresAt   DateTime?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+}
+
+// ─── Loyalty Points (BATCH-ECOM-DB Task 52) ───────────────────
+model LoyaltyPoint {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String   @unique
+  points    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Order Tracking Timeline (BATCH-ECOM-DB Task 53) ──────────
+model OrderTracking {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    String   // pending | paid | processing | shipped | delivered | cancelled
+  note      String?
+  location  String?
+  createdAt DateTime @default(now())
+}
+
+// ─── Gift Cards (BATCH-ECOM-DB Task 54) ───────────────────────
+model GiftCard {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  amount    BigInt   // in rial
+  balance   BigInt   // remaining
+  email     String?
+  expiresAt DateTime?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+}
+
+// ─── Product Bundles (BATCH-ECOM-DB Task 55) ─────────────────
+model Bundle {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String
+  discountPercent Int     @default(10)
+  price          BigInt  // computed total after discount (rial)
+  image          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  items          String   // JSON: [{ productId, quantity }]
+}
+
+// ─── Warranties (BATCH-ECOM-DB Task 58) ──────────────────────
+model Warranty {
+  id            String   @id @default(cuid())
+  imei          String   @unique
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  customerName  String
+  customerPhone String
+  customerEmail String?
+  startDate     DateTime @default(now())
+  endDate       DateTime
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+// ─── Return / Refund Requests (BATCH-ECOM-DB Task 59) ────────
+model ReturnRequest {
+  id            String   @id @default(cuid())
+  orderId       String?
+  customerName  String
+  customerPhone String
+  productId     String?
+  reason        String
+  status        String   @default("pending") // pending | approved | rejected | completed
+  createdAt     DateTime @default(now())
+}
+
+// ─── Newsletter Subscribers (BATCH-ECOM-DB Task 94) ──────────
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  active    Boolean  @default(true)
+}
+
+// ─── Price-Drop Alerts (BATCH-ECOM-DB Task 95) ───────────────
+model PriceAlert {
+  id          String   @id @default(cuid())
+  email       String
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  targetPrice BigInt   // in rial
+  notified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+// ─── Back-in-Stock Alerts (BATCH-ECOM-DB Task 96) ────────────
+model StockAlert {
+  id        String   @id @default(cuid())
+  email     String
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  notified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

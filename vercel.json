@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "bun run build",
+  "installCommand": "bun install",
+  "ignoreCommand": "git log -m 1 --pretty=format:%H | grep -q '^skip-deploy' && echo '1' || echo '0'"
+}

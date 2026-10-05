@@ -1,0 +1,36 @@
+{
+  "name": "ApplePlus — مرجع خرید موبایل اورجینال در ایران",
+  "short_name": "ApplePlus",
+  "description": "فروشگاه موبایل اورجینال اپل، سامسونگ و شیائومی با گارانتی ۱۸ ماهه و ارسال رایگان به سراسر ایران.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window", "browser"],
+  "background_color": "#ffffff",
+  "theme_color": "#0071e3",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/logo.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": ["shopping", "business"]
+}
