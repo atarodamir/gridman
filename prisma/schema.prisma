@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  title       String
+  description String?
+  image       String?
+  icon        String?
+  kind        String    @default("category") // category | birth_month
+  order       Int       @default(0)
+  isQuick     Boolean   @default(false)
+  products    Product[]
+}
+
+model Stone {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  color       String
+  color2      String
+  description String?
+  chakra      String?
+  birthMonths BirthMonth[]
+  products    Product[]
+}
+
+model Property {
+  id       String   @id @default(cuid())
+  slug     String   @unique
+  title    String
+  products Product[]
+}
+
+model BirthMonth {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  title       String
+  monthNo     Int     @unique
+  zodiac      String
+  element     String
+  traits      String? // JSON string array
+  description String?
+  stones      Stone[]
+}
+
+model Product {
+  id           String     @id @default(cuid())
+  slug         String     @unique
+  title        String
+  description  String     @default("")
+  price        Int
+  comparePrice Int?
+  images       String     @default("[]") // JSON array of urls
+  sizes        String? // JSON array of numbers
+  stock        Int        @default(12)
+  rating       Float      @default(4.6)
+  soldCount    Int        @default(0)
+  isNew        Boolean    @default(false)
+  isFeatured   Boolean    @default(false)
+  isSample     Boolean    @default(false) // builder sample (نمونه‌کار)
+  designConfig String? // JSON - for builder samples
+  category     Category?  @relation(fields: [categoryId], references: [id])
+  categoryId   String?
+  stone        Stone?     @relation(fields: [stoneId], references: [id])
+  stoneId      String?
+  properties   Property[]
+  reviews      Review[]
+  createdAt    DateTime   @default(now())
+}
+
+model Article {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  excerpt   String
+  content   String
+  image     String?
+  readTime  Int      @default(4)
+  stoneSlug String?
+  createdAt DateTime @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  name      String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+}
+
+model Bead {
+  id     String @id @default(cuid())
+  name   String
+  size   Int    @default(8) // 8 | 6 | 4
+  grade  Int    @default(1)
+  kind   String @default("stone") // stone | accessory
+  price  Int
+  color  String
+  color2 String
+  order  Int    @default(0)
+}
+
+model Design {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  title      String   @default("طراحی من")
+  config     String
+  totalPrice Int      @default(0)
+  views      Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  customerName String
+  phone       String
+  address     String
+  postalCode  String?
+  note        String?
+  items       String
+  total       Int
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+}
+
+model Faq {
+  id       String @id @default(cuid())
+  question String
+  answer   String
+  order    Int    @default(0)
+}
