@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-type Cat = { id: string; slug: string; title: string; kind: string; order: number; _count?: { products: number } };
+type Cat = { id: string; slug: string; title: string; kind: string; order: number; description?: string | null; _count?: { products: number } };
 type Stone = { id: string; slug: string; name: string; color: string; color2: string };
 
 const SORTS = [

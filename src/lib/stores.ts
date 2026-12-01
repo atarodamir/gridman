@@ -21,7 +21,7 @@ export type CartItem =
 
 export interface CartState {
   items: CartItem[];
-  add: (item: Omit<CartItem, "qty"> & { qty?: number }) => void;
+  add: (item: Omit<Extract<CartItem, { kind: "product" }>, "qty"> & { qty?: number }) => void;
   addCustom: (item: { title: string; price: number; config: string; image?: string | null }) => void;
   remove: (id: string) => void;
   setQty: (id: string, qty: number) => void;

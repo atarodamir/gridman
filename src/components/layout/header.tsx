@@ -18,9 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { useCart, useCompare, useWishlist } from "@/lib/stores";
-import { formatPriceToman } from "@/lib/format";
+import { cnImages, formatPriceToman, MONTH_SLUGS, MONTH_TITLES } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { MONTH_SLUGS, MONTH_TITLES } from "@/lib/format";
 
 type SearchProduct = { slug: string; title: string; price: number; images: string; stone?: { name?: string } | null };
 type SearchStone = { slug: string; name: string; color: string; color2: string };

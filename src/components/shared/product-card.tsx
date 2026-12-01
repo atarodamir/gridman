@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useCart, useCompare, useWishlist } from "@/lib/stores";
 import { discountPercent, formatPriceToman } from "@/lib/format";
 import { cnImages } from "@/lib/format";
+import { BraceletRenderer, parseDesign } from "@/components/shared/bracelet-renderer";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +17,8 @@ export type ProductLite = {
   title: string;
   price: number;
   comparePrice?: number | null;
-  images?: string | string[];
+  images?: string | null;
+  designConfig?: string | null;
   sizes?: string | null;
   rating?: number;
   avgRating?: number;
@@ -29,6 +31,8 @@ export type ProductLite = {
 
 export function ProductCard({ product, index = 0 }: { product: ProductLite; index?: number }) {
   const images = cnImages(product.images);
+  const design = parseDesign(product.designConfig);
+  const isDesignSample = !!design && design.beads.length > 0;
   const image = images[0] ?? "/images/cat-tumble.png";
   const price = product.price;
   const off = discountPercent(price, product.comparePrice ?? null);
@@ -48,13 +52,18 @@ export function ProductCard({ product, index = 0 }: { product: ProductLite; inde
     >
       <Link href={`/products/${product.slug}`} className="relative block overflow-hidden" aria-label={product.title}>
         <div className="relative aspect-square w-full overflow-hidden bg-cream-deep">
-          { }
-          <img
-            src={image}
-            alt={product.title}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
-          />
+          {isDesignSample ? (
+            <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#ffffff,transparent_75%)] p-3">
+              <BraceletRenderer config={design} width={210} className="h-auto w-full max-w-[210px] transition-transform duration-700 ease-out group-hover:rotate-45" />
+            </div>
+          ) : (
+            <img
+              src={image}
+              alt={product.title}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
+            />
+          )}
           <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/10 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
         </div>
         <div className="absolute right-3 top-3 flex flex-col gap-1.5">

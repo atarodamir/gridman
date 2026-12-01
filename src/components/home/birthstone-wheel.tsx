@@ -15,7 +15,7 @@ export type BirthMonthLite = {
   element: string;
   traits?: string | null;
   description?: string | null;
-  stones: { slug: string; name: string; color: string; color2: string; chakra?: string }[];
+  stones: { slug: string; name: string; color: string; color2: string; chakra?: string | null }[];
 };
 
 const ZODIAC_COLORS = ["#7c3aed", "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#0284c7", "#6366f1", "#9333ea", "#dc2626", "#059669", "#f59e0b"];
@@ -31,7 +31,7 @@ function ZodiacWheel({ active }: { active: number }) {
   const r2 = (v: number) => Number(v.toFixed(2));
 
   return (
-    <svg viewBox="0 0 300 300" className="h-auto w-full max-w-[340px]" dir="ltr">
+    <svg viewBox="0 0 300 300" className="h-auto w-full max-w-[340px]">
       <circle cx={cx} cy={cy} r={rOuter + 2} fill="none" stroke="rgba(200,162,94,0.35)" strokeWidth="1.5" />
       {Array.from({ length: months }).map((_, i) => {
         const isActive = i === active;

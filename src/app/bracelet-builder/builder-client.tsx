@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Copy, Gem, Hand, Redo2, RotateCcw, Save, Search, ShoppingBag,
-  Undo2, X, Check, CircleDashed, Wand2, ChevronDown,
+  Undo2, X, Check, CircleDashed, Wand2, ChevronDown, PlayCircle, Camera,
 } from "lucide-react";
 import { toast } from "sonner";
-import { BraceletRenderer, Bead, DesignConfig } from "@/components/shared/bracelet-renderer";
+import { BraceletRenderer, BeadPreview, Bead, DesignConfig } from "@/components/shared/bracelet-renderer";
 import { useCart } from "@/lib/stores";
-import { faNum, formatPriceToman } from "@/lib/format";
+import { faNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type BeadRow = Bead & { sizeDb: number; grade: number; kind: string };
@@ -37,22 +38,93 @@ const STYLES = [
   { value: "leather", label: "بافت چرم" },
 ] as const;
 
+const CLASPS = [
+  { value: "none", label: "بدون قفل بافت", delta: 0 },
+  { value: "simple", label: "قفل ساده", delta: 25000 },
+  { value: "beaded", label: "قفل مهره‌ای", delta: 35000 },
+  { value: "double", label: "قفل دوجداره", delta: 40000 },
+];
+
+/** خواص کوتاه هر سنگ برای زیرنویس کارت مهره‌ها */
+const BEAD_PROPS: [RegExp, string][] = [
+  [/آمیتیست/, "آرامش، تمرکز"],
+  [/آمازونیت/, "تعادل، صداقت"],
+  [/اونتورین/, "خوش‌شانسی، فراوانی"],
+  [/رزکوارتز/, "آرامش، بخشش"],
+  [/سیترین/, "انگیزه، ثروت"],
+  [/چشم ببر/, "شجاعت، تمرکز"],
+  [/یشم/, "آرامش، خوش‌یمنی"],
+  [/لاجورد/, "آگاهی، بیان"],
+  [/آبسیدین/, "محافظت، زمین‌گیری"],
+  [/اوناکیت/, "تعادل عاطفی"],
+  [/تورمالین صورتی/, "عشق، لطافت"],
+  [/تورمالین مشکی/, "دفع انرژی منفی"],
+  [/تورمالین چند رنگ/, "تعادل چاکراها"],
+  [/جاسپر/, "ثبات، حمایت"],
+  [/سان استون/, "شادی، درخشش"],
+  [/سلنایت/, "پاک‌سازی، آرامش"],
+  [/سودالیت/, "منطق، تمرکز"],
+  [/عقیق بوتسوانا/, "ثبات، آرامش"],
+  [/عقیق خزه/, "رشد، سلامتی"],
+  [/عقیق مشکی/, "قدرت، حفاظت"],
+  [/فلوریت/, "تمرکز، نظم ذهنی"],
+  [/لابرادوریت/, "شهود، دگرگونی"],
+  [/لاروکیت/, "آرامش ذهن"],
+  [/مون استون/, "شهود، انرژی نو"],
+  [/اپال طبیعی/, "خلاقیت، امید"],
+  [/کلسیت/, "انرژی، یادگیری"],
+  [/چری کوارتز|کوارتز توت فرنگی/, "عشق، شادی"],
+  [/کوارتز شفاف/, "انرژی، تعادل"],
+  [/پیریت/, "فراوانی، اعتماد"],
+  [/رودونیت/, "شفقت، بخشش"],
+  [/کارنلین/, "شجاعت، انگیزه"],
+  [/اپالیت/, "شروع نو"],
+  [/گارنت/, "پرشور، امنیت"],
+  [/یاقوت/, "شکوه، انرژی"],
+  [/فیروزه/, "بخت، شفا"],
+  [/مرجان/, "آرامش، شجاعت"],
+  [/کهربا/, "گرمای زندگی"],
+  [/زبرجد/, "امید، رستاخیز"],
+];
+
+function beadProps(name: string): string | null {
+  for (const [re, p] of BEAD_PROPS) if (re.test(name)) return p;
+  return null;
+}
+
+/** نام دستهٔ سنگ از روی نام کامل مهره */
+function baseStone(name: string): string {
+  const cleaned = name
+    .replace(/\s*\d+\s*میل.*/, "")
+    .replace(/\s*درجه\s*\S*$/, "")
+    .trim();
+  return cleaned || name;
+}
+
+function gradeLabel(g: number): string {
+  return ["", "درجه ۱", "درجه ۲", "درجه ۳", "درجه ۴"][g] ?? `درجه ${g}`;
+}
+
 export function BraceletBuilder() {
   const [beadsDb, setBeadsDb] = useState<BeadRow[]>([]);
   const [type, setType] = useState<DesignConfig["type"]>("bracelet");
   const [style, setStyle] = useState<DesignConfig["style"]>("single");
+  const [clasp, setClasp] = useState<string>("simple");
   const [thread, setThread] = useState(THREADS[3].value);
   const [beads, setBeads] = useState<Bead[]>([]);
   const [history, setHistory] = useState<Bead[][]>([]);
   const [future, setFuture] = useState<Bead[][]>([]);
   const [sizeFilter, setSizeFilter] = useState<8 | 6 | 0>(8);
   const [kindFilter, setKindFilter] = useState<"all" | "stone" | "accessory">("all");
+  const [stoneCat, setStoneCat] = useState<string>("همه");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedBead, setSelectedBead] = useState<BeadRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [shareCode, setShareCode] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [modelPhoto, setModelPhoto] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const cart = useCart();
 
@@ -92,25 +164,30 @@ export function BraceletBuilder() {
         }
       }
     })();
-     
   }, []);
 
   const applyConfig = (cfg: DesignConfig) => {
     setType(cfg.type ?? "bracelet");
     setStyle(cfg.style ?? "single");
     setThread(cfg.thread ?? THREADS[3].value);
+    setClasp(cfg.clasp ?? "simple");
     setBeads(cfg.beads ?? []);
     setHistory([]);
     setFuture([]);
   };
 
   const config: DesignConfig = useMemo(
-    () => ({ type, style, thread, beads }),
-    [type, style, thread, beads]
+    () => ({ type, style, thread, beads, clasp }),
+    [type, style, thread, beads, clasp]
   );
 
   /* pricing & stats */
+  const claspDelta = useMemo(
+    () => CLASPS.find((c) => c.value === clasp)?.delta ?? 0,
+    [clasp]
+  );
   const total = useMemo(() => beads.reduce((s, b) => s + b.price, 0), [beads]);
+  const grandTotal = total + claspDelta + (style === "leather" ? 85000 : 0);
   const beadStats = useMemo(() => {
     const n8 = beads.filter((b) => b.size === 8).length;
     const n6 = beads.filter((b) => b.size === 6).length;
@@ -182,7 +259,7 @@ export function BraceletBuilder() {
     }
     pushHistory(beads);
     setBeads(arr);
-    toast.success("چیدمان خودکار انجام شد؛ اگر دوست داشت مهره‌ها را جابه‌جا کن");
+    toast.success("چیدمان خودکار انجام شد؛ اگر دوست داشتی مهره‌ها را جابه‌جا کن");
   };
 
   /* save & share */
@@ -196,7 +273,7 @@ export function BraceletBuilder() {
       const res = await fetch("/api/designs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: JSON.stringify(config), totalPrice: total }),
+        body: JSON.stringify({ config: JSON.stringify(config), totalPrice: grandTotal }),
       });
       if (res.ok) {
         const { code } = await res.json();
@@ -227,19 +304,30 @@ export function BraceletBuilder() {
     }
     cart.addCustom({
       title: `زیورآلات اختصاصی (${TYPES.find((t) => t.value === type)?.label} · ${faNum(beadStats.count)} مهره)`,
-      price: total + (style === "leather" ? 85000 : 0),
+      price: grandTotal,
       config: JSON.stringify(config),
     });
     toast.success("طراحی اختصاصی به سبد اضافه شد!", { description: "در کارگاه با دست بافته می‌شود" });
   };
+
+  /* stone categories */
+  const stoneCats = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const b of beadsDb) {
+      const base = baseStone(b.name);
+      if (!set.has(base)) set.set(base, b.color);
+    }
+    return [...set.keys()];
+  }, [beadsDb]);
 
   /* filter list */
   const filteredBeads = useMemo(() => {
     return beadsDb
       .filter((b) => (kindFilter === "all" ? true : b.kind === kindFilter))
       .filter((b) => (sizeFilter === 0 || b.kind === "accessory" ? true : b.size === sizeFilter))
+      .filter((b) => (stoneCat === "همه" ? true : baseStone(b.name) === stoneCat))
       .filter((b) => (search.trim() ? b.name.includes(search.trim()) : true));
-  }, [beadsDb, kindFilter, sizeFilter, search]);
+  }, [beadsDb, kindFilter, sizeFilter, stoneCat, search]);
 
   const onCanvasBeadClick = (index: number) => removeAt(index);
 
@@ -258,7 +346,7 @@ export function BraceletBuilder() {
           </div>
           <Link href="#samples-builder" className="flex items-center gap-2 rounded-full border border-cream/25 px-4 py-2 text-[12px] font-bold text-cream transition-colors hover:border-gold hover:text-gold">
             <CircleDashed className="h-4 w-4" />
-            نمونه‌کارهای ساخته‌شده
+            نمونه‌کارهای ساخته‌شده ↓
           </Link>
         </div>
       </div>
@@ -324,6 +412,49 @@ export function BraceletBuilder() {
             </div>
           </div>
         </div>
+        {/* clasp picker */}
+        <div className="group relative">
+          <button type="button" className="flex items-center gap-2 rounded-full border border-border px-3.5 py-2 text-[12px] font-bold transition-colors hover:border-primary/40">
+            قفل بافت
+            <span className="text-muted-foreground">{CLASPS.find((c) => c.value === clasp)?.label}</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+          <div className="invisible absolute right-0 top-full z-20 mt-1 w-44 rounded-2xl border border-border bg-card p-1.5 opacity-0 shadow-xl transition-all group-hover:visible group-hover:opacity-100">
+            {CLASPS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                onClick={() => { setClasp(c.value); pushHistory(beads); }}
+                className={cn(
+                  "flex w-full items-center justify-between rounded-xl px-3 py-2 text-[12px] font-bold transition-colors",
+                  clasp === c.value ? "bg-accent text-primary" : "text-muted-foreground hover:bg-accent/60"
+                )}
+              >
+                {c.label}
+                <span className="font-num text-[11px]">{c.delta > 0 ? `+${faNum(c.delta)}` : "—"}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModelPhoto((v) => !v)}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[12px] font-bold transition-colors",
+            modelPhoto ? "border-gold bg-gold/15 text-[#8a6d3a]" : "border-border text-muted-foreground hover:border-primary/40 hover:text-primary"
+          )}
+        >
+          <Camera className="h-4 w-4" />
+          عکس مدل
+        </button>
+        <button
+          type="button"
+          onClick={() => setTutorialOpen(true)}
+          className="flex items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[12px] font-bold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+        >
+          <PlayCircle className="h-4 w-4" />
+          پخش دوباره آموزش
+        </button>
         <button
           type="button"
           onClick={() => setGuideOpen(true)}
@@ -354,34 +485,44 @@ export function BraceletBuilder() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* canvas + palette */}
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           {/* canvas */}
           <div
             ref={canvasRef}
             className="relative flex min-h-[420px] flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-border/60 bg-[radial-gradient(circle_at_50%_40%,#ffffff,transparent_70%)] bg-card p-8 stone-shadow"
           >
-            <p className="mb-2 text-[12px] text-muted-foreground">
-              با کلیک روی بوم مهره انتخابی چیده می‌شود؛ کلیک روی هر مهره، آن را برمی‌دارد
-            </p>
+            {modelPhoto && (
+              <Image
+                src="/images/b-model-wrist.png"
+                alt="مدل دستبند روی مچ"
+                fill
+                className="pointer-events-none object-cover opacity-30"
+                sizes="(max-width: 1024px) 100vw, 700px"
+              />
+            )}
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="relative"
             >
               <BraceletRenderer
                 config={config}
                 width={330}
                 interactive
                 onBeadClick={onCanvasBeadClick}
-                className="max-w-full"
+                className="relative max-w-full"
               />
             </motion.div>
             {beads.length === 0 && (
-              <div className="absolute bottom-6 flex items-center gap-2 rounded-full bg-cream-deep px-4 py-2 text-[12px] font-bold text-muted-foreground">
-                <Gem className="h-4 w-4 text-gold" />
-                از پالت پایین، مهره انتخاب کن و شروع کن
+              <div className="absolute bottom-8 flex flex-col items-center gap-2">
+                <div className="relative rounded-2xl rounded-b-none bg-primary px-4 py-2.5 text-[12px] font-extrabold text-primary-foreground shadow-lg">
+                  مهره اضافه کن
+                  <span className="absolute -bottom-1.5 right-8 h-3 w-3 rotate-45 bg-primary" />
+                </div>
+                <p className="text-[11px] text-muted-foreground">از پالت پایین، مهره انتخاب کن و شروع کن</p>
               </div>
             )}
           </div>
@@ -444,7 +585,26 @@ export function BraceletBuilder() {
               </div>
             </div>
 
-            <div className="grid max-h-[280px] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4 md:grid-cols-5">
+            {/* stone category chips */}
+            <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {["همه", ...stoneCats].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setStoneCat(c)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1.5 text-[11.5px] font-bold transition-all",
+                    stoneCat === c
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:text-primary"
+                  )}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid max-h-[300px] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4 md:grid-cols-5 nice-scroll">
               {filteredBeads.map((b) => (
                 <button
                   key={b.id}
@@ -454,16 +614,17 @@ export function BraceletBuilder() {
                     addBead(b);
                   }}
                   className={cn(
-                    "group flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-center transition-all hover:-translate-y-0.5",
+                    "group flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-all hover:-translate-y-0.5",
                     selectedBead?.id === b.id ? "border-gold bg-gold/10" : "border-border/60 bg-card hover:border-gold/40"
                   )}
                 >
-                  <span
-                    className="h-10 w-10 rounded-full shadow-inner transition-transform group-hover:scale-110"
-                    style={{ background: `radial-gradient(circle at 35% 30%, ${b.color}, ${b.color2})` }}
-                  />
+                  <BeadPreview id={b.id} name={b.name} color={b.color} color2={b.color2} size={40} />
                   <span className="line-clamp-2 min-h-8 text-[10.5px] font-bold leading-4">{b.name}</span>
-                  <span className="text-[10px] font-num font-extrabold text-primary">{b.price.toLocaleString("fa-IR")}</span>
+                  <span className="font-num text-[9.5px] text-muted-foreground">{faNum(b.size)}.۰۰ میل{b.kind === "stone" && ` · ${gradeLabel(b.grade)}`}</span>
+                  {beadProps(b.name) && (
+                    <span className="line-clamp-1 text-[9.5px] text-[#8a6d3a]">{beadProps(b.name)}</span>
+                  )}
+                  <span className="font-num text-[10px] font-extrabold text-primary">{b.price.toLocaleString("fa-IR")}</span>
                 </button>
               ))}
               {filteredBeads.length === 0 && (
@@ -474,34 +635,41 @@ export function BraceletBuilder() {
         </div>
 
         {/* summary */}
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
           <div className="rounded-[2rem] border border-border/60 bg-card p-5 stone-shadow">
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-2xl bg-cream-deep/70 py-3">
-                <p className="text-[11px] text-muted-foreground">قیمت</p>
-                <p className="mt-1 text-[13px] font-black font-num text-primary">
-                  {total > 0 ? total.toLocaleString("fa-IR") : "۰"}
+              <div className="rounded-2xl bg-primary py-3 text-primary-foreground">
+                <p className="text-[11px] opacity-80">قیمت</p>
+                <p className="mt-1 font-num text-[13px] font-black">
+                  {grandTotal > 0 ? grandTotal.toLocaleString("fa-IR") : "۰"}
                 </p>
-                <p className="text-[10px] text-muted-foreground">تومان</p>
+                <p className="text-[10px] opacity-80">تومان</p>
               </div>
               <div className="rounded-2xl bg-cream-deep/70 py-3">
-                <p className="text-[11px] text-muted-foreground">سایز دور</p>
-                <p className="mt-1 text-[15px] font-black font-num text-foreground">
+                <p className="text-[11px] text-muted-foreground">سایز مچ</p>
+                <p className="mt-1 font-num text-[15px] font-black text-foreground">
                   {cm > 0 ? cm.toLocaleString("fa-IR", { maximumFractionDigits: 1 }) : "—"}
                 </p>
                 <p className="text-[10px] text-muted-foreground">سانت</p>
               </div>
               <div className="rounded-2xl bg-cream-deep/70 py-3">
                 <p className="text-[11px] text-muted-foreground">تعداد مهره</p>
-                <p className="mt-1 text-[15px] font-black font-num text-foreground">{faNum(beadStats.count)}</p>
+                <p className="mt-1 font-num text-[15px] font-black text-foreground">{faNum(beadStats.count)}</p>
                 <p className="text-[10px] text-muted-foreground">عدد</p>
               </div>
             </div>
 
-            {style === "leather" && (
-              <p className="mt-3 rounded-xl bg-gold/10 px-3 py-2 text-[11px] font-bold text-[#8a6d3a]">
-                بافت چرم: هزینه بافت دستی ۸۵٬۰۰۰ تومان به قیمت اضافه می‌شود
-              </p>
+            {(style === "leather" || claspDelta > 0) && (
+              <div className="mt-3 flex flex-col gap-1.5 text-[11px] font-bold text-[#8a6d3a]">
+                {style === "leather" && (
+                  <p className="rounded-xl bg-gold/10 px-3 py-2">بافت چرم دستی: ۸۵٬۰۰۰ تومان</p>
+                )}
+                {claspDelta > 0 && (
+                  <p className="rounded-xl bg-gold/10 px-3 py-2">
+                    {CLASPS.find((c) => c.value === clasp)?.label}: {faNum(claspDelta)} تومان
+                  </p>
+                )}
+              </div>
             )}
 
             <div className="mt-4 flex flex-col gap-2">
@@ -512,7 +680,7 @@ export function BraceletBuilder() {
                 className="flex items-center justify-center gap-2 rounded-full border border-border py-3 text-[13px] font-extrabold transition-colors hover:border-primary/40 hover:text-primary disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
-                {saving ? "در حال ذخیره…" : "ذخیره و اشتراک‌گذاری"}
+                {saving ? "در حال ذخیره…" : "ذخیره و اشتراک"}
               </button>
               <button
                 type="button"
@@ -526,7 +694,7 @@ export function BraceletBuilder() {
 
             {shareCode && (
               <div className="mt-3 flex items-center gap-2 rounded-2xl bg-accent px-3 py-2.5">
-                <span className="flex-1 truncate text-[11px] font-bold text-primary" dir="ltr">
+                <span className="flex-1 truncate font-num text-[11px] font-bold text-primary" dir="ltr">
                   /bracelet-builder?code={shareCode}
                 </span>
                 <button
@@ -546,7 +714,7 @@ export function BraceletBuilder() {
 
           <div className="rounded-[2rem] border border-border/60 bg-card p-5 stone-shadow">
             <h3 className="text-sm font-extrabold">مهره‌های چیده‌شده</h3>
-            <div className="mt-3 flex max-h-44 flex-col gap-1.5 overflow-y-auto">
+            <div className="nice-scroll mt-3 flex max-h-44 flex-col gap-1.5 overflow-y-auto">
               {beads.length === 0 && <p className="py-4 text-center text-[12px] text-muted-foreground">هنوز مهره‌ای نچیدی</p>}
               {beads.map((b, i) => (
                 <button
@@ -557,7 +725,7 @@ export function BraceletBuilder() {
                 >
                   <span className="h-5 w-5 shrink-0 rounded-full" style={{ background: `radial-gradient(circle at 35% 30%, ${b.color}, ${b.color2})` }} />
                   <span className="flex-1 truncate text-[11.5px] font-bold">{b.name}</span>
-                  <span className="text-[11px] font-num text-muted-foreground">{b.price.toLocaleString("fa-IR")}</span>
+                  <span className="font-num text-[11px] text-muted-foreground">{b.price.toLocaleString("fa-IR")}</span>
                   <X className="h-3.5 w-3.5 text-muted-foreground" />
                 </button>
               ))}
@@ -604,6 +772,48 @@ export function BraceletBuilder() {
                 </li>
                 <li className="rounded-2xl border border-gold/40 bg-gold/10 p-3.5 text-[#8a6d3a]">
                   سایزهای مرجع: مچ ۱۵–۱۶ سانت ← دستبند ۱۷–۱۸ | مچ ۱۷–۱۸ ← دستبند ۱۹–۲۰ | مچ ۱۹–۲۰ ← دستبند ۲۱–۲۲
+                </li>
+              </ol>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* tutorial dialog */}
+      <AnimatePresence>
+        {tutorialOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-emerald-deep/60 p-4 backdrop-blur-sm"
+            onClick={() => setTutorialOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              className="w-full max-w-md rounded-[2rem] bg-card p-6 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-base font-extrabold">آموزش کار با بیلدر</h3>
+                <button type="button" aria-label="بستن" onClick={() => setTutorialOpen(false)} className="rounded-full p-2 hover:bg-accent">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <ol className="flex flex-col gap-3 text-[13px] leading-7 text-muted-foreground">
+                <li className="rounded-2xl bg-cream-deep/60 p-3.5">
+                  ۱. نوع زیور (دستبند، گردنبند یا تسبیح) و حالت بافت را از نوار بالای بوم انتخاب کن.
+                </li>
+                <li className="rounded-2xl bg-cream-deep/60 p-3.5">
+                  ۲. از پالت پایین، مهره‌ها را به ترتیب دلخواه روی بوم اضافه کن؛ کلیک روی هر مهرهٔ چیده‌شده آن را برمی‌دارد.
+                </li>
+                <li className="rounded-2xl bg-cream-deep/60 p-3.5">
+                  ۳. رنگ نخ، قفل بافت و سایز را تنظیم کن؛ قیمت و سایز دور به‌صورت زنده به‌روز می‌شود.
+                </li>
+                <li className="rounded-2xl border border-gold/40 bg-gold/10 p-3.5 text-[#8a6d3a]">
+                  ۴. در انتها «افزودن به سبد خرید» را بزن؛ ما دقیقاً همین چیدمان را در کارگاه می‌بافیم.
                 </li>
               </ol>
             </motion.div>
