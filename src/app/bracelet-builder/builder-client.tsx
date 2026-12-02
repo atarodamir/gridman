@@ -7,10 +7,12 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  BraceletArtwork, NecklaceArtwork, TasbihArtwork,
-  beadById, threadRadius, DEFAULT_WRIST_MM,
-  type BuilderKind, type BuilderModel, type ClaspKind,
+  PlainBraceletArt, BraceletArtwork, NecklaceArtwork, TasbihArtwork,
+  beadById, braceletDisplayLenCm,
+  type BuilderKind, type BuilderModel, type ClaspKind, type BraceletDesignSpec,
 } from "@/components/shared/bracelet-renderer";
+import { BRACELET_BASE_CIRCUMFERENCE_MM } from "@/components/shared/builder-geometry";
+import type { ClaspEndBead } from "@/components/shared/builder-clasp";
 import {
   BEADS, THREAD_COLORS, CLASPS, BRACELET_MODELS, LEATHER_COLORS,
   GALLERY_SAMPLES, OPTION_IMAGES, THREAD_HEAD_PRICE, DIMS,
@@ -159,6 +161,20 @@ function ThreadPicker({ open, onClose, value, onPick }: {
   );
 }
 
+/* عکس قفل — مثل دکمه‌ی «عکس قفل» اصلی */
+function ClaspPhoto({ open, onClose, clasp }: { open: boolean; onClose: () => void; clasp: ClaspKind }) {
+  const img = OPTION_IMAGES[`clasp_${clasp}` as keyof typeof OPTION_IMAGES];
+  return (
+    <Modal open={open} onClose={onClose} title={`عکس قفل ${clasp === "knot" ? "بافت" : "طوطی"}`}>
+      {img ? (
+        <Image src={img} alt={`عکس قفل ${clasp === "knot" ? "بافت" : "طوطی"}`} width={520} height={520} className="mx-auto w-full max-w-sm rounded-2xl object-cover" />
+      ) : (
+        <p className="text-sm text-gray-500">عکسی برای این قفل موجود نیست.</p>
+      )}
+    </Modal>
+  );
+}
+
 /* عکس مدل — عکس واقعی زیور روی مدل */
 function PhotoModel({ open, onClose, kind, model }: { open: boolean; onClose: () => void; kind: BuilderKind; model: string }) {
   const imgKey =
@@ -253,15 +269,19 @@ function SampleModal({ sample, onClose, onOpenInBuilder }: {
   );
 }
 
-/* رندر استاتیک یک SampleDesign */
+/* رندر استاتیک یک SampleDesign — مسیر پیش‌نمایش اصلی (پایه ۱۲۰mm) */
 function SampleArtwork({ design, className }: { design: SampleDesign; className?: string }) {
   const ids = sampleBeadIds(design);
-  const knotImages: [string | null, string | null] = ids.length >= 2
-    ? [beadById(ids[0])?.image ?? null, beadById(ids[ids.length - 1])?.image ?? null]
-    : [null, null];
+  const hex =
+    THREAD_COLORS.find((c) => c.name === design.threadHex)?.hex ??
+    THREAD_COLORS.find((c) => c.hex.toLowerCase() === design.threadHex.toLowerCase())?.hex ??
+    (/^#/.test(design.threadHex) ? design.threadHex : "");
   return (
-    <BraceletArtwork
-      spec={{ beadIds: ids, wristMm: design.wristMm, threadHex: design.threadHex, clasp: design.clasp === "lobster" ? "lobster" : "knot", knotImages }}
+    <PlainBraceletArt
+      beadIds={ids}
+      threadHex={hex}
+      clasp={design.clasp === "lobster" ? "lobster" : "knot"}
+      baseLenMm={BRACELET_BASE_CIRCUMFERENCE_MM}
       className={className}
     />
   );
@@ -317,6 +337,11 @@ export function BraceletBuilder() {
   const [model, setModel] = React.useState<BuilderModel>("plain");
   const [necklaceStyle, setNecklaceStyle] = React.useState<"thread" | "chain">("thread");
   const [clasp, setClasp] = React.useState<ClaspKind>("knot");
+  const [headBeads, setHeadBeads] = React.useState<[BeadItem | null, BeadItem | null]>([null, null]);
+  const [slotFocus, setSlotFocus] = React.useState<number | null>(null);
+  const [slotWarn, setSlotWarn] = React.useState(false);
+  const [claspOpen, setClaspOpen] = React.useState(false);
+  const [claspPhotoOpen, setClaspPhotoOpen] = React.useState(false);
   const [threadId, setThreadId] = React.useState(16);
   const [leatherHex, setLeatherHex] = React.useState<string>(LEATHER_COLORS[0].hex);
   const [wristCm, setWristCm] = React.useState(16);
@@ -350,27 +375,44 @@ export function BraceletBuilder() {
   const threadHex = THREAD_COLORS.find((c) => c.id === threadId)?.hex ?? "#1d1d1f";
   const beadIds = placed.map((p) => p.beadId);
   const wristMm = Math.round(wristCm * 10);
+  const isKnot = clasp === "knot";
+  const headCount = isKnot ? headBeads.filter(Boolean).length : 0;
+  const emptySlots = headBeads.flatMap((b, i) => (b ? [] : [i]));
 
-  /* محاسبه‌ی زنده: سایز مچ از جمع قطر مهره‌ها (مثل اصلی) */
+  /* طول نمایشی — دقیقاً مثل اصلی: Σسایز مهره‌ها + ۱۵ فقط برای قفل بافت */
+  const displayLenCm = React.useMemo(() => {
+    const sizes = placed.map((p) => beadById(p.beadId)?.sizeMm ?? 8);
+    if (kind === "bracelet") return braceletDisplayLenCm(sizes, clasp);
+    if (kind === "necklace") return necklaceStyle === "chain" ? 45 : sizes.reduce((s, v) => s + v, 0) / 10;
+    return sizes.length ? (sizes.reduce((s, v) => s + v, 0) + 60) / 10 : 16.7;
+  }, [placed, kind, clasp, necklaceStyle]);
+
+  /* محاسبه‌ی زنده: سایز مچ پیشنهادی (فقط برای سبد خرید) */
   const liveWristMm = React.useMemo(() => {
     const sum = beadIds.reduce((s, id) => s + (beadById(id)?.sizeMm ?? 0), 0);
-    if (kind === "bracelet") return sum > 0 ? sum : wristMm;
+    if (kind === "bracelet") return sum > 0 ? sum + (isKnot ? 15 : 0) : wristMm;
     if (kind === "necklace") return 450;
     return sum > 0 ? sum + 60 : 152;
-  }, [beadIds, kind, wristMm]);
+  }, [beadIds, kind, wristMm, isKnot]);
 
   const total = React.useMemo(() => {
-    if (!beadIds.length) return 0;
     let sum = beadIds.reduce((s, id) => s + (beadById(id)?.price ?? 0), 0);
-    const claspPrice = CLASPS.find((c) => c.kind === clasp)?.price ?? 0;
-    sum += claspPrice;
+    if (kind === "tasbih") {
+      sum += THREAD_HEAD_PRICE;
+      return sum;
+    }
+    /* قیمت قفل + مهره‌های سر قفل — دقیقاً مثل اصلی (nd) */
+    if (kind === "bracelet" || (kind === "necklace" && necklaceStyle === "thread")) {
+      const claspPrice = CLASPS.find((c) => c.kind === clasp)?.price ?? 0;
+      sum += claspPrice;
+      if (isKnot) sum += headBeads.reduce((s, b) => s + (b?.price ?? 0), 0);
+    }
     if (kind === "bracelet" && model !== "plain") {
       sum += BRACELET_MODELS.find((m) => m.kind === model)?.weavePrice ?? 0;
     }
-    if (kind === "necklace") sum += 150000; // قفل طوطی زنجیر
-    if (kind === "tasbih") sum += THREAD_HEAD_PRICE;
+    if (kind === "necklace" && necklaceStyle === "chain") sum += 6000 * 45 + 150000; // زنجیر کابلی + قفل طوطی
     return sum;
-  }, [beadIds, clasp, kind, model]);
+  }, [beadIds, clasp, kind, model, necklaceStyle, isKnot, headBeads]);
 
   /* دسته‌بندی سنگ‌ها از روی کاتالوگ */
   const stoneCats = React.useMemo(() => {
@@ -398,7 +440,19 @@ export function BraceletBuilder() {
     setFuture([]);
     setPlaced(next);
   };
+  /* افزودن مهره — اگر جای سر قفل فوکوس باشد، مهره به آنجا می‌رود (مثل اصلی) */
   const addBead = (b: BeadItem) => {
+    if (slotFocus !== null && isKnot && kind === "bracelet") {
+      setHeadBeads((prev) => {
+        const next = [...prev] as [BeadItem | null, BeadItem | null];
+        next[slotFocus] = b;
+        return next;
+      });
+      const other = slotFocus === 0 ? 1 : 0;
+      setSlotFocus(headBeads[other] ? null : other);
+      setSlotWarn(false);
+      return;
+    }
     if (kind === "tasbih" && placed.length >= 33) { toast.info("تسبیح ۳۳ مهره داره"); return; }
     if (placed.length >= MAX_BEADS) { toast.info("حداکثر تعداد مهره‌ها"); return; }
     push([...placed, { beadId: b.id }]);
@@ -422,10 +476,38 @@ export function BraceletBuilder() {
   };
   const clearAll = () => { if (placed.length) push([]); };
 
-  const knotImages: [string | null, string | null] = React.useMemo(() => {
-    if (beadIds.length < 2) return [null, null];
-    return [beadById(beadIds[0])?.image ?? null, beadById(beadIds[beadIds.length - 1])?.image ?? null];
-  }, [beadIds]);
+  /* انتخاب قفل — مثل اصلی: با رفتن به بافت، جای خالی بعدی هایلایت می‌شود */
+  const pickClasp = (k: ClaspKind) => {
+    setClasp(k);
+    if (k === "knot") {
+      const firstEmpty = headBeads.findIndex((b) => b === null);
+      setSlotFocus(firstEmpty !== -1 ? firstEmpty : null);
+    } else {
+      setSlotFocus(null);
+    }
+    setSlotWarn(false);
+  };
+
+  const canvasHeads: [ClaspEndBead | null, ClaspEndBead | null] = isKnot
+    ? headBeads.map((b) => (b ? { cover: b.image, sizeMm: b.sizeMm } : null)) as [ClaspEndBead | null, ClaspEndBead | null]
+    : [null, null];
+
+  const canvasSpec = {
+    beadIds,
+    threadHex,
+    clasp: kind === "bracelet" ? clasp as ClaspKind : null,
+    model,
+    leatherHex,
+    headBeads: canvasHeads,
+    highlightSlot: slotFocus,
+    missingSlots: slotWarn ? emptySlots : [],
+    onSlotClick: kind === "bracelet" && isKnot
+      ? (slot: number) => setSlotFocus((s) => (s === slot ? null : slot))
+      : undefined,
+    showDropHint: true,
+    dropSizeMm: sizeFilter === 6 ? 6 : 8,
+  };
+  const claspName = CLASPS.find((c) => c.kind === clasp)?.name ?? "بافت";
 
   /* ذخیره و اشتراک */
   const saveDesign = async () => {
@@ -461,9 +543,13 @@ export function BraceletBuilder() {
     }
   };
 
-  /* افزودن به سبد */
+  /* افزودن به سبد — مثل اصلی: جای خالی سر قفل بافت با حلقه‌ی قرمز هشدار داده می‌شود */
   const addToCart = () => {
     if (!placed.length) { toast.info("اول چند مهره بچین"); return; }
+    if (kind === "bracelet" && isKnot && emptySlots.length > 0) {
+      setSlotWarn(true);
+      toast.warning("دو جای خالی سر قفل بافت هنوز مهره ندارن");
+    }
     addCustom({
       title: `${TYPE_LABELS[kind]} اختصاصی (${faNum(placed.length)} مهره)`,
       price: total,
@@ -483,9 +569,12 @@ export function BraceletBuilder() {
     setKind(d.kind === "necklace" ? "necklace" : d.kind === "tasbih" ? "tasbih" : "bracelet");
     setModel((d.style === "two_row" || d.style === "leather" ? d.style : "plain") as BuilderModel);
     setClasp(d.clasp === "lobster" ? "lobster" : "knot");
-    const hexId = THREAD_COLORS.find((c) => c.hex.toLowerCase() === d.threadHex.toLowerCase())?.id ?? 16;
+    const hexId = THREAD_COLORS.find((c) => c.name === d.threadHex || c.hex.toLowerCase() === d.threadHex.toLowerCase())?.id ?? 16;
     setThreadId(hexId);
     setWristCm(Math.max(12, Math.round((d.wristMm / 10) * 10) / 10));
+    setHeadBeads([null, null]);
+    setSlotFocus(null);
+    setSlotWarn(false);
     setPlaced(sampleBeadIds(d).slice(0, MAX_BEADS).map((beadId) => ({ beadId })));
     setHistory([]); setFuture([]);
     toast.success(`طرح «${s.title}» در بیلدر باز شد`);
@@ -507,6 +596,8 @@ export function BraceletBuilder() {
         setClasp(cfg.clasp === "lobster" ? "lobster" : "knot");
         if (cfg.threadId) setThreadId(cfg.threadId);
         if (cfg.wristCm) setWristCm(cfg.wristCm);
+        setHeadBeads([null, null]);
+        setSlotFocus(null);
         setPlaced(
           (cfg.beads ?? []).flatMap((b: { beadId: number; qty?: number }) =>
             Array.from({ length: b.qty ?? 1 }, () => ({ beadId: b.beadId }))
@@ -516,9 +607,6 @@ export function BraceletBuilder() {
       } catch { /* ignore */ }
     })();
   }, []);
-
-  const canvasSpec = { beadIds, wristMm: liveWristMm, threadHex, clasp, model, leatherHex, knotImages };
-  const claspName = CLASPS.find((c) => c.kind === clasp)?.name ?? "بافت";
 
   const BeadCard = ({ b }: { b: BeadItem }) => (
     <div className="relative">
@@ -548,7 +636,8 @@ export function BraceletBuilder() {
   /* ---------------------------------- رندر ---------------------------------- */
 
   return (
-    <div className="flex h-full snap-start snap-always flex-col px-3 py-1 sm:px-4">
+    <div className="snap-start snap-always px-3 py-1 sm:px-4">
+    <div className="flex flex-col lg:h-[calc(100dvh-215px)] lg:min-h-[600px]">
       {/* هدر بیلدر */}
       <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h1 className="text-base font-bold text-gray-800 sm:text-lg">بیلدر دستبند، گردنبند و تسبیح اختصاصی</h1>
@@ -572,7 +661,7 @@ export function BraceletBuilder() {
               <div role="group" aria-label="نوع زیورآلات" className="flex flex-none gap-0.5 rounded-full bg-gray-100 p-0.5 text-xs">
                 {(Object.keys(TYPE_LABELS) as BuilderKind[]).map((k) => (
                   <button
-                    key={k} type="button" onClick={() => { setKind(k); setPlaced([]); setHistory([]); setFuture([]); }}
+                    key={k} type="button" onClick={() => { setKind(k); if (k === "tasbih" || kind === "tasbih") { setPlaced([]); setHistory([]); setFuture([]); setHeadBeads([null, null]); setSlotFocus(null); } }}
                     className={cn(
                       "whitespace-nowrap rounded-full px-3 py-1.5 transition",
                       kind === k ? "bg-white font-semibold text-brand-dark shadow-sm" : "text-gray-500 hover:text-gray-800"
@@ -646,19 +735,88 @@ export function BraceletBuilder() {
                   ))}
                 </div>
               )}
-              {kind === "bracelet" && (
-                <div role="group" aria-label="نوع قفل" className="flex items-center gap-1">
-                  {CLASPS.map((c) => (
-                    <button
-                      key={c.kind} type="button" onClick={() => setClasp(c.kind as ClaspKind)}
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] transition",
-                        clasp === c.kind
-                          ? "bg-brand/10 font-semibold text-brand-dark ring-1 ring-brand/40"
-                          : "text-gray-500 hover:text-gray-800"
-                      )}
-                    >قفل {c.name} <span className="text-[9px] text-gray-400">+{faNum(c.price)}</span></button>
-                  ))}
+              {(kind === "bracelet" || (kind === "necklace" && necklaceStyle === "thread")) && (
+                <div className="relative flex-none">
+                  <button
+                    type="button" onClick={() => setClaspOpen((v) => !v)}
+                    aria-expanded={claspOpen} aria-haspopup="dialog"
+                    className={cn(
+                      "flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs transition",
+                      claspOpen ? "border-brand/50 bg-brand/5 text-brand-dark" : "border-gray-200 bg-white text-gray-700 hover:border-brand/40"
+                    )}
+                  >
+                    <span className="text-gray-400">قفل</span>
+                    <span className="font-semibold text-brand-dark">{claspName}</span>
+                    <span aria-hidden className="text-[9px] text-gray-400">▾</span>
+                  </button>
+                  {claspOpen && (
+                    <>
+                      <button type="button" aria-label="بستن" className="fixed inset-0 z-20 cursor-default" onClick={() => setClaspOpen(false)} />
+                      <div className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-black/10 bg-white p-3 shadow-xl shadow-brand/10">
+                        <p className="mb-2.5 text-xs font-bold text-gray-700">قفل</p>
+                        <div role="group" aria-label="قفل" className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-none gap-0.5 rounded-full bg-gray-100 p-0.5 text-xs">
+                            {CLASPS.map((c) => (
+                              <button
+                                key={c.kind} type="button" onClick={() => pickClasp(c.kind as ClaspKind)}
+                                className={cn(
+                                  "whitespace-nowrap rounded-full px-3 py-1.5 transition",
+                                  clasp === c.kind ? "bg-white font-semibold text-brand-dark shadow-sm" : "text-gray-500 hover:text-gray-800"
+                                )}
+                              >
+                                {c.name}
+                                <span className="mr-1 text-[10px] text-gray-400">+{toman(c.price)}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        {isKnot && (
+                          <div className="mt-2 flex w-full flex-col gap-2 rounded-xl bg-gray-50 p-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600">مهره‌های سر قفل</span>
+                              <button
+                                type="button" onClick={() => { setHeadBeads([null, null]); setSlotFocus(0); }}
+                                className="text-[11px] text-gray-400 transition hover:text-gray-700"
+                              >پاک</button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              {[0, 1].map((slot) => {
+                                const hb = headBeads[slot];
+                                return (
+                                  <button
+                                    key={slot} type="button"
+                                    onClick={() => setSlotFocus(slotFocus === slot ? null : slot)}
+                                    title="انتخاب این مهره"
+                                    className={cn(
+                                      "flex min-w-0 items-center gap-1.5 rounded-xl border bg-white px-2 py-1.5 text-xs transition",
+                                      slotFocus === slot ? "border-brand ring-1 ring-brand/30" : "border-gray-200 text-gray-600 hover:border-brand/40"
+                                    )}
+                                  >
+                                    <span className="relative inline-block h-6 w-6 flex-none overflow-hidden rounded-full border border-dashed border-gray-300 bg-gray-50">
+                                      {hb && <Image src={hb.image} alt="" fill sizes="24px" className="object-cover" />}
+                                    </span>
+                                    <span className="min-w-0 truncate">{hb?.name ?? "انتخاب مهره"}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="text-[10px] leading-4 text-gray-400">روی یکی از دو جای خالی یا این دکمه‌ها بزن، بعد مهره را از لیست انتخاب کن.</p>
+                          </div>
+                        )}
+                        <button
+                          type="button" onClick={() => { setClaspPhotoOpen(true); setClaspOpen(false); }}
+                          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-gray-200 py-1.5 text-[11px] text-gray-600 transition hover:border-brand/40 hover:text-brand"
+                        >
+                          <svg viewBox="0 0 20 20" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
+                            <rect x="2.5" y="5" width="15" height="11" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
+                            <circle cx="10" cy="10.5" r="2.8" stroke="currentColor" strokeWidth="1.5" />
+                            <path d="M7 5l1-1.5h4L13 5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                          </svg>
+                          عکس قفل
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
@@ -709,7 +867,7 @@ export function BraceletBuilder() {
               <div className="space-y-3 p-3">
                 <div role="group" aria-label="نوع زیورآلات" className="flex gap-0.5 rounded-full bg-gray-100 p-0.5 text-xs">
                   {(Object.keys(TYPE_LABELS) as BuilderKind[]).map((k) => (
-                    <button key={k} type="button" onClick={() => { setKind(k); setPlaced([]); }}
+                    <button key={k} type="button" onClick={() => { setKind(k); if (k === "tasbih" || kind === "tasbih") { setPlaced([]); setHeadBeads([null, null]); setSlotFocus(null); } }}
                       className={cn("flex-1 whitespace-nowrap rounded-full px-2 py-1.5 transition", kind === k ? "bg-white font-semibold text-brand-dark shadow-sm" : "text-gray-500")}
                     >{TYPE_LABELS[k]}</button>
                   ))}
@@ -723,13 +881,36 @@ export function BraceletBuilder() {
                     ))}
                   </div>
                 )}
-                {kind === "bracelet" && (
+                {(kind === "bracelet" || (kind === "necklace" && necklaceStyle === "thread")) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {CLASPS.map((c) => (
-                      <button key={c.kind} type="button" onClick={() => setClasp(c.kind as ClaspKind)}
+                      <button key={c.kind} type="button" onClick={() => pickClasp(c.kind as ClaspKind)}
                         className={cn("rounded-full px-3 py-1.5 text-xs transition", clasp === c.kind ? "bg-brand/10 font-semibold text-brand-dark ring-1 ring-brand/40" : "bg-gray-50 text-gray-500")}
-                      >قفل {c.name}</button>
+                      >قفل {c.name} <span className="text-[9px] text-gray-400">+{toman(c.price)}</span></button>
                     ))}
+                  </div>
+                )}
+                {isKnot && (
+                  <div className="rounded-2xl bg-gray-50 p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-gray-600">مهره‌های سر قفل</span>
+                      <button type="button" onClick={() => { setHeadBeads([null, null]); setSlotFocus(0); }} className="text-[11px] text-gray-400 hover:text-gray-700">پاک</button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[0, 1].map((slot) => {
+                        const hb = headBeads[slot];
+                        return (
+                          <button key={slot} type="button" onClick={() => setSlotFocus(slot)}
+                            className={cn("flex min-w-0 items-center gap-1.5 rounded-xl border bg-white px-2 py-1.5 text-xs", slotFocus === slot ? "border-brand" : "border-gray-200 text-gray-600")}
+                          >
+                            <span className="relative inline-block h-6 w-6 flex-none overflow-hidden rounded-full border border-dashed border-gray-300 bg-gray-50">
+                              {hb && <Image src={hb.image} alt="" fill sizes="24px" className="object-cover" />}
+                            </span>
+                            <span className="min-w-0 truncate">{hb?.name ?? "انتخاب مهره"}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
                 <button type="button" onClick={() => { setThreadOpen(true); setSettingsOpen(false); }}
@@ -763,14 +944,16 @@ export function BraceletBuilder() {
                   <p className="text-base font-extrabold leading-6 sm:text-lg">{toman(total)}</p>
                 </div>
                 <div className="rounded-xl bg-white px-2 py-2 text-center ring-1 ring-black/5">
-                  <p className="text-[11px] text-gray-500">{kind === "necklace" ? "طول" : "سایز مچ"}</p>
+                  <p className="text-[11px] text-gray-500">{kind === "necklace" ? "طول گردن" : "طول دستبند"}</p>
                   <p className="text-base font-extrabold leading-6 text-gray-800 sm:text-lg">
-                    {faNum((liveWristMm / 10).toFixed(1))} سانت
+                    {displayLenCm.toLocaleString("fa-IR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} سانت
                   </p>
                 </div>
                 <div className="rounded-xl bg-white px-2 py-2 text-center ring-1 ring-black/5">
                   <p className="text-[11px] text-gray-500">تعداد مهره</p>
-                  <p className="text-base font-extrabold leading-6 text-gray-800 sm:text-lg">{faNum(placed.length)}</p>
+                  <p className="text-base font-extrabold leading-6 text-gray-800 sm:text-lg">
+                    {headCount > 0 ? `${faNum(placed.length)} + ${faNum(headCount)}` : faNum(placed.length)}
+                  </p>
                 </div>
               </div>
               {kind === "bracelet" && (
@@ -781,21 +964,27 @@ export function BraceletBuilder() {
             </div>
 
             {/* بوم */}
-            <div data-tour="canvas" className="relative flex min-h-[240px] flex-1 shrink-0 select-none flex-col overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm lg:min-h-[240px]">
+            <div data-tour="canvas" className="relative flex min-h-[240px] flex-1 shrink-0 select-none flex-col overflow-hidden rounded-2xl border border-black/5 bg-white shadow-sm lg:min-h-0">
               <p className="pointer-events-none shrink-0 px-3 pt-2 text-center text-[11px] text-gray-400">
                 {placed.length ? "با کلیک روی مهره‌ی بوم حذفش کن" : "با کلیک روی مهره‌ها شروع کن"}
               </p>
               <div className="flex min-h-0 w-full flex-1 items-center justify-center p-3">
                 {kind === "bracelet" ? (
                   <BraceletArtwork
-                    spec={canvasSpec}
+                    spec={{ ...canvasSpec, onBeadClick: removeAt } as BraceletDesignSpec}
                     className="h-full max-h-[760px] w-full max-w-[760px] select-none [-webkit-touch-callout:none]"
-                    interactive
-                    onBeadClick={removeAt}
-                    showDropHint
                   />
                 ) : kind === "necklace" ? (
-                  <NecklaceArtwork beadIds={beadIds} style={necklaceStyle} threadHex={threadHex} />
+                  <NecklaceArtwork
+                    beadIds={beadIds}
+                    style={necklaceStyle}
+                    threadHex={threadHex}
+                    clasp={clasp as ClaspKind}
+                    headBeads={canvasHeads}
+                    highlightSlot={slotFocus}
+                    missingSlots={slotWarn ? emptySlots : []}
+                    onSlotClick={necklaceStyle === "thread" && isKnot ? (slot: number) => setSlotFocus((s) => (s === slot ? null : slot)) : undefined}
+                  />
                 ) : (
                   <TasbihArtwork beadIds={beadIds.slice(0, 33)} threadHex={threadHex} headImage={null} imameImage={null} />
                 )}
@@ -927,6 +1116,7 @@ export function BraceletBuilder() {
           </aside>
         </div>
       </div>
+    </div>
 
       {/* گالری نمونه‌کارها */}
       <section id="builder-gallery" className="mt-8">
@@ -972,6 +1162,7 @@ export function BraceletBuilder() {
       <ThreadPicker open={threadOpen} onClose={() => setThreadOpen(false)} value={threadId} onPick={setThreadId} />
       <WristGuide open={wristOpen} onClose={() => setWristOpen(false)} onPick={setWristCm} />
       <PhotoModel open={photoOpen} onClose={() => setPhotoOpen(false)} kind={kind} model={model} />
+      <ClaspPhoto open={claspPhotoOpen} onClose={() => setClaspPhotoOpen(false)} clasp={clasp as ClaspKind} />
       <SaveShare open={saveOpen} onClose={() => setSaveOpen(false)} link={savedLink} code={savedCode} />
       <SampleModal sample={sampleOpen} onClose={() => setSampleOpen(null)} onOpenInBuilder={openSample} />
 

@@ -1,18 +1,37 @@
 "use client";
 
-import * as React from "react";
+/**
+ * موتور رندر زیورآلات — پرت‌شده‌ی ۱:۱ از سایت اصلی (sangaragallery.com)
+ *
+ * فرمول‌ها عیناً از کد اصلی:
+ *   - شعاع حلقه: r = max(2.5×Σسایز‌ها/کمان, 2.5×طول‌هدف/کمان)
+ *   - طول‌هدف دستبند: knot → 152mm، سایر → 167mm (braceletFullCm ۱۶.۷ − ۱۵ )
+ *   - شکاف قفل بافت ۳۴°، قفل طوطی ۳۰° — همیشه در پایین حلقه
+ *   - قفل با مقیاس T = min(1.8, max(1, r/60)) و چرخش ۱۸۰ درجه رسم می‌شود
+ */
+
 import { BEADS, THREAD_COLORS, type BeadItem } from "@/data/builder-data";
+import {
+  CENTER,
+  SCALE_PX_PER_MM,
+  KNOT_GAP_RAD,
+  LOBSTER_GAP_RAD,
+  computeBeadPlacements,
+  computeRingRadius,
+  computeRingPathD,
+  computeGapEndpoints,
+  computeClaspEndpoints,
+  computeChainClaspPoint,
+  computeChainRingRadius,
+  computeChainNecklacePlacements,
+  computeFitViews,
+  viewBoxForZoom,
+  threadStrokeStyle,
+  type LayoutItem,
+} from "./builder-geometry";
+import { ClaspArt, ChainArt, ChainClasp, type ClaspEndBead } from "./builder-clasp";
 
-/* ------------------------------------------------------------------ */
-/* موتور رندر زیورآلات — مطابق الگوریتم زیورآلات‌ساز اصلی              */
-/* مقیاس: ۱ میلی‌متر = ۲.۵ واحد SVG — مرکز (200,200)                    */
-/* ------------------------------------------------------------------ */
-
-export const SCALE = 2.5;
-export const CENTER = 200;
-/** فاصله‌ی کامل دستبند از سایز مچ: +۱۵ میلی‌متر (braceletFullCm ۱۶.۷ برای مچ ۱۵.۲) */
-export const WRIST_SLACK_MM = 15;
-export const DEFAULT_WRIST_MM = 152; // حالت خالی: ۱۶.۷ سانت کامل
+/* ------------------------------ انواع ------------------------------ */
 
 export type BuilderKind = "bracelet" | "necklace" | "tasbih";
 export type BuilderModel = "plain" | "two_row" | "leather";
@@ -23,16 +42,35 @@ export interface PlacedBead {
   beadId: number;
   x: number;
   y: number;
-  size: number; // واحد svg
-  angle: number; // درجه
+  size: number;
+  angle: number;
   image: string;
 }
+
+/* ثابت‌های قدیمی برای سازگاری بخش‌های دیگر سایت */
+export const SCALE = SCALE_PX_PER_MM;
+export const CENTER_SVG = CENTER;
+export const WRIST_SLACK_MM = 15;
+export const DEFAULT_WRIST_MM = 152;
 
 export function beadById(id: number): BeadItem | undefined {
   return BEADS.find((b) => b.id === id);
 }
 
-/** شعاع نخ بر حسب سایز مچ (mm) */
+/** طول‌هدف حلقه بر حسب نوع قفل — دقیقاً مثل اصلی (nk) */
+export function braceletTargetLenMm(clasp: ClaspKind | null): number {
+  return Math.max(60, 10 * 16.7 - 15 * (clasp === "knot" ? 1 : 0));
+}
+
+/** طول نمایشی دستبند (سانت) — دقیقاً مثل اصلی: Σسایز‌ها + ۱۵ فقط برای قفل بافت دارای مهره */
+export function braceletDisplayLenCm(sizesMm: number[], clasp: ClaspKind | null): number {
+  const base = sizesMm.reduce((s, v) => s + v, 0);
+  const slack = clasp === "knot" && sizesMm.length > 0 ? 15 : 0;
+  return (base + slack) / 10;
+}
+
+/* ---------- سازگاری قدیمی (بخش‌های دیگر سایت از این‌ها استفاده می‌کنند) ---------- */
+
 export function threadRadius(wristMm: number): number {
   const full = Math.max(wristMm, 40) + WRIST_SLACK_MM;
   return (full * SCALE) / (2 * Math.PI);
@@ -42,11 +80,6 @@ export function defaultThreadHex(hex?: string): string {
   return hex || THREAD_COLORS.find((c) => c.id === 16)?.hex || "#1d1d1f";
 }
 
-/**
- * چیدمان مهره‌ها روی دایره — دقیقاً مانند نمونه‌ی اصلی:
- * اولین مهره در -21.36 درجه (بالا-راست)، چینش ساعتگرد،
- * فاصله‌ی زاویه‌ای هر مهره = قطر مهره روی کمان.
- */
 export function layoutBeads(beadIds: number[], wristMm: number, r?: number): PlacedBead[] {
   const radius = r ?? threadRadius(wristMm || DEFAULT_WRIST_MM);
   const out: PlacedBead[] = [];
@@ -70,198 +103,56 @@ export function layoutBeads(beadIds: number[], wristMm: number, r?: number): Pla
 }
 
 /* ------------------------------------------------------------------ */
-/* قفل بافت (knot) — هندسه‌ی نمونه‌ی اصلی، پارامتری روی شعاع            */
-/* ------------------------------------------------------------------ */
-
-function KnotClasp({ r, threadHex, knotImages }: { r: number; threadHex: string; knotImages: [string | null, string | null] }) {
-  const k = r / 66.44718874086631;
-  const outline = "#111113";
-  const thread = threadHex;
-  const knotR = 10 * Math.max(k, 0.72);
-  const anchors: { sx: number; cx1: number; cx2: number; ex: number; bx: number; img: string | null }[] = [
-    { sx: -14.22, cx1: -36.48, cx2: -46.49, ex: -22, bx: -10.5, img: knotImages[0] },
-    { sx: 14.22, cx1: 36.48, cx2: 46.49, ex: 22, bx: 10.5, img: knotImages[1] },
-  ];
-  const yS = 57.75;
-  const yC1 = 42.16;
-  const yC2 = 37.15;
-  const yE = 19.34;
-  const rectW = 34 * k;
-  const rectH = 12.24 * k;
-  const rectY = 200 + 57.75 * k;
-  const rectX = 200 - rectW / 2;
-  const lines = [0, 1, 2, 3, 4, 5, 6].map((j) => 184.23 + j * 4.857);
-  return (
-    <g>
-      {/* دنباله‌ی نخ کشی دو طرف گره */}
-      {[-1, 1].map((s) => (
-        <g key={`tail${s}`}>
-          <line
-            x1={200 + s * 19.53 * k}
-            y1={rectY + rectH / 2}
-            x2={200 + s * 17 * k}
-            y2={rectY + rectH / 2}
-            stroke={outline}
-            strokeWidth={4 * k}
-            strokeLinecap="round"
-          />
-          <line
-            x1={200 + s * 19.53 * k}
-            y1={rectY + rectH / 2}
-            x2={200 + s * 17 * k}
-            y2={rectY + rectH / 2}
-            stroke={thread}
-            strokeWidth={2.4 * k}
-            strokeLinecap="round"
-          />
-        </g>
-      ))}
-      {anchors.map((a, idx) => {
-        const path = `M ${200 + a.sx * k} ${200 + yS * k} C ${200 + a.cx1 * k} ${200 + yC1 * k}, ${200 + a.cx2 * k} ${200 + yC2 * k}, ${200 + a.ex * k} ${200 + yE * k}`;
-        return (
-          <g key={idx}>
-            <path d={path} fill="none" stroke={outline} strokeWidth={4 * k} strokeLinecap="round" />
-            <path d={path} fill="none" stroke={thread} strokeWidth={2.4 * k} strokeLinecap="round" />
-            {/* مهره‌ی گره */}
-            <circle cx={200 + a.bx * k} cy={200 + yE * k} r={knotR} fill="#eef3ee" stroke={outline} strokeWidth={0.8} />
-            {a.img && (
-              <image
-                href={a.img}
-                x={200 + a.bx * k - knotR}
-                y={200 + yE * k - knotR}
-                width={knotR * 2}
-                height={knotR * 2}
-                clipPath="circle(50%)"
-                preserveAspectRatio="xMidYMid slice"
-              />
-            )}
-            <circle cx={200 + a.ex * k} cy={200 + yE * k} r={2.2 * k} fill={outline} />
-          </g>
-        );
-      })}
-      {/* جعبه‌ی گره‌بافته با نخ رنگی */}
-      <rect
-        x={rectX}
-        y={rectY}
-        width={rectW}
-        height={rectH}
-        rx={3.34 * k}
-        fill={thread}
-        stroke={outline}
-        strokeWidth={1.4 * k}
-      />
-      {lines.map((lx, j) => {
-        const x1 = rectX + (lx - 183) * k;
-        const y1 = rectY + 1.5 * k;
-        const y2 = rectY + rectH - 1.5 * k;
-        return (
-          <g key={j}>
-            <line x1={x1} y1={y1} x2={x1 + 2.4 * k} y2={y2} stroke={outline} strokeWidth={1.4 * k} />
-            <line x1={x1 + 1 * k} y1={y1} x2={x1 + 1 * k + 2.4 * k} y2={y2} stroke="#6c6c6d" strokeWidth={0.7 * k} opacity={0.75} />
-          </g>
-        );
-      })}
-      <line x1={rectX} y1={rectY + 1.5 * k} x2={rectX} y2={rectY + rectH - 1.5 * k} stroke={outline} strokeWidth={2.4 * k} />
-      <line x1={rectX + rectW} y1={rectY + 1.5 * k} x2={rectX + rectW} y2={rectY + rectH - 1.5 * k} stroke={outline} strokeWidth={2.4 * k} />
-    </g>
-  );
-}
-
-/* قفل طوطی (lobster) — فلزی */
-function LobsterClasp({ r }: { r: number }) {
-  const k = Math.max(r / 66.44718874086631, 0.72);
-  const y = 200 + r;
-  return (
-    <g>
-      <circle cx={200} cy={y + 2 * k} r={6.5 * k} fill="none" stroke="#111113" strokeWidth={4 * k} />
-      <circle cx={200} cy={y + 2 * k} r={6.5 * k} fill="none" stroke="#3a3d42" strokeWidth={2 * k} />
-      <g transform={`translate(200 ${y + 10 * k}) scale(${k})`}>
-        <path
-          d="M 0 0 C -7 1, -10 5, -9 11 C -8 16, -4 19, 0 19 C 4 19, 8 16, 9 11 C 10 5, 7 1, 0 0 Z M 0 4 C -3.5 4.5, -5.5 7, -5 10.5 C -4.5 13.5, -2.4 15.4, 0 15.4 C 2.4 15.4, 4.5 13.5, 5 10.5 C 5.5 7, 3.5 4.5, 0 4 Z"
-          fill="#c9ccd2"
-          stroke="#111113"
-          strokeWidth={1.3}
-        />
-        <path
-          d="M 0 0 C 0 -5, 2.5 -8, 7 -8.5 C 10.5 -8.8, 12.5 -6.5, 12 -3.5 C 11.7 -1.6, 10.3 -0.4, 8.6 -0.6 L 7.4 -2.6 C 8.6 -2.9, 9.4 -3.6, 9.3 -4.8 C 9.1 -6.2, 7.6 -6.7, 5.6 -6 C 2.6 -5, 1.6 -2.8, 1.8 0.2 Z"
-          fill="#dfe2e7"
-          stroke="#111113"
-          strokeWidth={1.3}
-        />
-        <circle cx={7.6} cy={-5.2} r={1.5} fill="#111113" />
-        <line x1={-4.5} y1={16.5} x2={-1.5} y2={20.5} stroke="#111113" strokeWidth={2} strokeLinecap="round" />
-        <circle cx={-1.8} cy={21.3} r={1.7} fill="none" stroke="#111113" strokeWidth={1.3} />
-      </g>
-    </g>
-  );
-}
-
-/* حلقه‌های زنجیر برای گردنبند زنجیری */
-function ChainLinks({ r, colorHex, fromDeg, toDeg }: { r: number; colorHex: string; fromDeg: number; toDeg: number }) {
-  const links = [];
-  const step = 9; // درجه
-  for (let a = fromDeg; a < toDeg; a += step) {
-    const rad = (a * Math.PI) / 180;
-    const x = CENTER + r * Math.cos(rad);
-    const y = CENTER + r * Math.sin(rad);
-    links.push(
-      <ellipse
-        key={a}
-        cx={x}
-        cy={y}
-        rx={5.4}
-        ry={3.8}
-        fill="none"
-        stroke={colorHex}
-        strokeWidth={2.1}
-        transform={`rotate(${a + 90} ${x} ${y})`}
-      />
-    );
-  }
-  return <g opacity={0.95}>{links}</g>;
-}
-
+/* دستبند — مسیر رندر دقیق اصلی                                        */
 /* ------------------------------------------------------------------ */
 
 export interface BraceletDesignSpec {
   beadIds: number[];
-  wristMm: number;
+  /** فقط برای سازگاری؛ در هندسه‌ی اصلی اثری روی بوم ندارد */
+  wristMm?: number;
   threadHex: string;
-  clasp: ClaspKind;
+  clasp: ClaspKind | null;
   model?: BuilderModel;
   leatherHex?: string | null;
+  /** قدیمی — مهره‌های سر قفل به‌صورت تصویر */
   knotImages?: [string | null, string | null];
-}
-
-/** SVG کامل یک دستبند — برای بوم بیلدر و کارت نمونه‌کارها */
-export function BraceletArtwork({
-  spec,
-  className,
-  interactive = false,
-  onBeadClick,
-  showDropHint = false,
-  dropAngle,
-}: {
-  spec: BraceletDesignSpec;
-  className?: string;
-  interactive?: boolean;
+  /** مهره‌های سر قفل با سایز واقعی (مسیر دقیق اصلی) */
+  headBeads?: [ClaspEndBead | null, ClaspEndBead | null];
+  highlightSlot?: number | null;
+  missingSlots?: number[];
+  onSlotClick?: (slot: number) => void;
   onBeadClick?: (index: number) => void;
   showDropHint?: boolean;
-  dropAngle?: number;
+  dropSizeMm?: number;
+  /** کلاس مهره‌ها هنگام تعامل */
+  beadPop?: number | null;
+}
+
+/** آثار قدیمی دو ردیفه/بافت چرم — خارج از محدوده‌ی بازنویسی فعلی */
+function WovenArtwork({
+  beadIds,
+  wristMm,
+  threadHex,
+  model,
+  leatherHex,
+  clasp,
+}: {
+  beadIds: number[];
+  wristMm: number;
+  threadHex: string;
+  model: BuilderModel;
+  leatherHex?: string | null;
+  clasp: ClaspKind | null;
 }) {
-  const { beadIds, wristMm, threadHex, clasp, model = "plain", leatherHex, knotImages } = spec;
   const wrist = wristMm || DEFAULT_WRIST_MM;
   const r = threadRadius(wrist);
   const pad = 42.07;
   const vb = `${CENTER - r - pad} ${CENTER - r - pad} ${(r + pad) * 2} ${(r + pad) * 2}`;
-
   const placed = layoutBeads(beadIds, wrist, r);
-  const isTwoRow = model === "two_row";
   const isLeather = model === "leather";
 
-  // دو ردیفه: تقسیم مهره‌ها بین دو دایره‌ی هم‌مرکز
-  const rowA = isTwoRow ? placed.filter((_, i) => i % 2 === 0) : placed;
-  const rowB = isTwoRow ? placed.filter((_, i) => i % 2 === 1) : [];
+  const rowA = placed.filter((_, i) => i % 2 === 0);
+  const rowB = placed.filter((_, i) => i % 2 === 1);
   const rA = r - 11 * (r / 66.45);
   const rB = r + 11 * (r / 66.45);
   const reLayout = (list: PlacedBead[], radius: number) =>
@@ -270,15 +161,12 @@ export function BraceletArtwork({
       const a = -21.36 + i * step * 2.05;
       return { ...b, x: CENTER + radius * Math.cos((a * Math.PI) / 180), y: CENTER + radius * Math.sin((a * Math.PI) / 180), angle: a };
     });
-  const rowAP = isTwoRow ? reLayout(rowA, rA) : rowA;
-  const rowBP = isTwoRow ? reLayout(rowB, rB) : [];
+  const rowAP = reLayout(rowA, rA);
+  const rowBP = reLayout(rowB, rB);
 
-  const hintAngle = dropAngle ?? 8.6;
-  const hintRad = (hintAngle * Math.PI) / 180;
-
+  const all = [...rowAP, ...rowBP];
   return (
-    <svg viewBox={vb} className={className} role="img" aria-label="پیش‌نمایش زیورآلات">
-      {/* نخ */}
+    <svg viewBox={vb} className="h-full w-full" role="img" aria-label="پیش‌نمایش دستبند">
       <circle
         cx={CENTER}
         cy={CENTER}
@@ -291,41 +179,10 @@ export function BraceletArtwork({
         style={{ opacity: isLeather ? 0.9 : 0.5, filter: "drop-shadow(0 0 0.6px rgba(0,0,0,0.55))" }}
       />
       {isLeather && leatherHex && (
-        <circle
-          cx={CENTER}
-          cy={CENTER}
-          r={r + 4}
-          fill="none"
-          stroke={leatherHex}
-          strokeLinecap="round"
-          strokeWidth={3.2}
-          opacity={0.75}
-        />
+        <circle cx={CENTER} cy={CENTER} r={r + 4} fill="none" stroke={leatherHex} strokeLinecap="round" strokeWidth={3.2} opacity={0.75} />
       )}
-
-      {/* راهنمای محل مهره‌ی بعدی */}
-      {showDropHint && (
-        <circle
-          cx={CENTER + r * Math.cos(hintRad)}
-          cy={CENTER + r * Math.sin(hintRad)}
-          r={10}
-          fill="none"
-          stroke="#156563"
-          strokeWidth={2}
-          strokeDasharray="5 4"
-          opacity={0.6}
-          pointerEvents="none"
-          className="animate-pulse motion-reduce:animate-none"
-        />
-      )}
-
-      {/* مهره‌ها */}
-      {[...rowAP, ...rowBP].map((b, i) => (
-        <g
-          key={`${b.key}-${i}`}
-          onClick={interactive && onBeadClick ? () => onBeadClick(i) : undefined}
-          className={interactive ? "cursor-pointer" : undefined}
-        >
+      {all.map((b, i) => (
+        <g key={`${b.key}-${i}`}>
           <image
             href={b.image}
             x={b.x - b.size / 2}
@@ -339,20 +196,227 @@ export function BraceletArtwork({
           <circle cx={b.x} cy={b.y} r={b.size / 2} fill="transparent" />
         </g>
       ))}
-
-      {/* قفل — فقط وقتی مهره‌ای چیده شده */}
-      {beadIds.length > 0 &&
-        (clasp === "knot" ? (
-          <KnotClasp r={r} threadHex={threadHex} knotImages={knotImages ?? [null, null]} />
-        ) : (
-          <LobsterClasp r={r} />
-        ))}
+      {clasp === "knot" ? null : null}
     </svg>
   );
 }
 
+/** دستبند ساده — دقیقاً مطابق مسیر رندر اصلی */
+export function PlainBraceletArt({
+  beadIds,
+  threadHex,
+  clasp,
+  headBeads,
+  highlightSlot,
+  missingSlots,
+  onSlotClick,
+  onBeadClick,
+  showDropHint,
+  dropSizeMm,
+  beadPop,
+  className,
+  ariaLabel = "پیش‌نمایش دستبند",
+  /** طول‌هدف پایه — کارت نمونه‌کارها ۱۲۰mm استفاده می‌کند (مثل اصلی) */
+  baseLenMm,
+}: {
+  beadIds: number[];
+  threadHex: string;
+  clasp: ClaspKind | null;
+  headBeads?: [ClaspEndBead | null, ClaspEndBead | null];
+  highlightSlot?: number | null;
+  missingSlots?: number[];
+  onSlotClick?: (slot: number) => void;
+  onBeadClick?: (index: number) => void;
+  showDropHint?: boolean;
+  dropSizeMm?: number;
+  beadPop?: number | null;
+  className?: string;
+  ariaLabel?: string;
+  baseLenMm?: number;
+}) {
+  const hex = threadHex || null;
+  const gapRad = clasp ? (clasp === "knot" ? KNOT_GAP_RAD : LOBSTER_GAP_RAD) : 0;
+  const nk = baseLenMm ?? braceletTargetLenMm(clasp);
+
+  const items: LayoutItem[] = beadIds.map((id, i) => {
+    const b = beadById(id);
+    return { key: `${id}-${i}`, sizeMm: b?.sizeMm ?? 8, image: b?.image ?? null };
+  });
+  const empty = items.length === 0;
+  const layoutItems: LayoutItem[] = empty ? [{ key: "empty", sizeMm: 0 }] : items;
+
+  const placements = computeBeadPlacements(layoutItems, nk, "circle", gapRad);
+  const r = computeRingRadius(layoutItems, nk, "circle", gapRad);
+  const maxBeadPx = placements.reduce((m, p) => Math.max(m, p.radiusPx), 4 * SCALE_PX_PER_MM);
+
+  const W = gapRad > 0 ? computeGapEndpoints(r, "circle", gapRad) : null;
+  const T = Math.min(1.8, Math.max(1, r / 60));
+  const A = clasp && W ? { x: (W.a.x + W.b.x) / 2, y: (W.a.y + W.b.y) / 2, scale: T } : null;
+
+  const views = computeFitViews(r, "circle", maxBeadPx, A ? 64 * A.scale : 0, null);
+  const vb = viewBoxForZoom(views, views.zDef);
+
+  /* محل پیش‌نمایش مهره‌ی بعدی (شبح) */
+  let ghost: { x: number; y: number; r: number } | null = null;
+  if (showDropHint) {
+    const gSize = dropSizeMm ?? 8;
+    const withGhost = [...layoutItems, { key: "ghost", sizeMm: gSize }];
+    const gp = computeBeadPlacements(withGhost, nk, "circle", gapRad).find((p) => p.item.key === "ghost");
+    if (gp) ghost = { x: gp.x, y: gp.y, r: (gSize * SCALE_PX_PER_MM) / 2 };
+  }
+
+  const headBeadsSafe: [ClaspEndBead | null, ClaspEndBead | null] = headBeads ?? [null, null];
+
+  return (
+    <svg viewBox={vb} className={className} role="img" aria-label={ariaLabel}>
+      {/* نخ */}
+      {gapRad > 0 ? (
+        <path
+          d={computeRingPathD(r, "circle", 120, gapRad)}
+          fill="none"
+          strokeLinecap="round"
+          strokeWidth={empty ? 2 : 3}
+          strokeDasharray={empty ? "6 6" : undefined}
+          className={hex ? undefined : empty ? "stroke-brand/20" : "stroke-[#c9b8a3]"}
+          style={threadStrokeStyle(hex, empty) ?? undefined}
+        />
+      ) : (
+        <circle
+          cx={CENTER}
+          cy={CENTER}
+          r={r}
+          fill="none"
+          strokeLinecap="round"
+          strokeWidth={empty ? 2 : 3}
+          strokeDasharray={empty ? "6 6" : undefined}
+          className={hex ? undefined : empty ? "stroke-brand/20" : "stroke-[#c9b8a3]"}
+          style={threadStrokeStyle(hex, empty) ?? undefined}
+        />
+      )}
+
+      {/* شبح مهره‌ی بعدی */}
+      {ghost && (
+        <circle
+          cx={ghost.x}
+          cy={ghost.y}
+          r={ghost.r}
+          fill="none"
+          stroke="#156563"
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          opacity={0.6}
+          pointerEvents="none"
+          className="animate-pulse motion-reduce:animate-none"
+        />
+      )}
+
+      {/* مهره‌ها */}
+      {placements.map((p, n) => {
+        const item = p.item as LayoutItem & { image?: string | null };
+        const body = item.image ? (
+          <image
+            href={item.image}
+            x={p.x - p.radiusPx}
+            y={p.y - p.radiusPx}
+            width={2 * p.radiusPx}
+            height={2 * p.radiusPx}
+            clipPath="circle(50%)"
+            transform={`rotate(${p.rotationDeg} ${p.x} ${p.y})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        ) : (
+          <circle cx={p.x} cy={p.y} r={p.radiusPx} className="fill-brand-light" />
+        );
+        if (!onBeadClick) return <g key={`${p.item.key}-still`}>{body}</g>;
+        return (
+          <g
+            key={`${p.item.key}-${beadPop === n ? "pop" : "still"}`}
+            role="button"
+            tabIndex={0}
+            data-bead-index={n}
+            style={{ touchAction: "none", cursor: "pointer" }}
+            aria-label={`مهره‌ی ${(n + 1).toLocaleString("fa-IR")}`}
+            aria-pressed={beadPop === n}
+            className={`cursor-pointer outline-none ${beadPop === n ? "bead-pop" : ""}`}
+            onClick={() => onBeadClick(n)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onBeadClick(n);
+              }
+            }}
+          >
+            {body}
+          </g>
+        );
+      })}
+
+      {/* قفل — همیشه وقتی انتخاب شده، حتی با صفر مهره */}
+      {clasp && A && W && (
+        <ClaspArt
+          kind={clasp}
+          x={A.x}
+          y={A.y}
+          scale={A.scale}
+          gap={{ a: W.a, b: W.b }}
+          down
+          threadHex={hex}
+          endBeads={headBeadsSafe}
+          highlightSlot={highlightSlot ?? null}
+          missingSlots={missingSlots ?? []}
+          onSlotClick={onSlotClick}
+        />
+      )}
+    </svg>
+  );
+}
+
+export function BraceletArtwork({ spec, className }: { spec: BraceletDesignSpec; className?: string }) {
+  const {
+    beadIds, wristMm, threadHex, clasp, model = "plain", leatherHex,
+    knotImages, headBeads, highlightSlot, missingSlots, onSlotClick,
+    onBeadClick, showDropHint, dropSizeMm, beadPop,
+  } = spec;
+
+  if (model !== "plain") {
+    return (
+      <WovenArtwork
+        beadIds={beadIds}
+        wristMm={wristMm || DEFAULT_WRIST_MM}
+        threadHex={threadHex}
+        model={model}
+        leatherHex={leatherHex}
+        clasp={clasp}
+      />
+    );
+  }
+
+  const legacyHeads: [ClaspEndBead | null, ClaspEndBead | null] =
+    headBeads ??
+    (knotImages
+      ? [{ cover: knotImages[0], sizeMm: null }, { cover: knotImages[1], sizeMm: null }]
+      : [null, null]);
+
+  return (
+    <PlainBraceletArt
+      beadIds={beadIds}
+      threadHex={threadHex}
+      clasp={clasp}
+      headBeads={legacyHeads}
+      highlightSlot={highlightSlot}
+      missingSlots={missingSlots}
+      onSlotClick={onSlotClick}
+      onBeadClick={onBeadClick}
+      showDropHint={showDropHint}
+      dropSizeMm={dropSizeMm}
+      beadPop={beadPop}
+      className={className ?? "h-full max-h-[760px] w-full max-w-[760px] select-none [-webkit-touch-callout:none]"}
+    />
+  );
+}
+
 /* ------------------------------------------------------------------ */
-/* رندر گردنبند و تسبیح                                                */
+/* گردنبند — مسیر رندر دقیق اصلی                                       */
 /* ------------------------------------------------------------------ */
 
 export function NecklaceArtwork({
@@ -360,42 +424,131 @@ export function NecklaceArtwork({
   style,
   threadHex,
   chainHex,
+  clasp,
+  headBeads,
+  onSlotClick,
+  highlightSlot,
+  missingSlots,
+  chainLengthCm = 45,
+  chainLinkStyle = "cable",
 }: {
   beadIds: number[];
   style: "thread" | "chain";
   threadHex: string;
   chainHex?: string;
+  clasp?: ClaspKind | null;
+  headBeads?: [ClaspEndBead | null, ClaspEndBead | null];
+  onSlotClick?: (slot: number) => void;
+  highlightSlot?: number | null;
+  missingSlots?: number[];
+  chainLengthCm?: number;
+  chainLinkStyle?: string;
 }) {
-  const lengthMm = 450; // ۴۵ سانت
-  const r = threadRadius(lengthMm) * 1.9;
-  const pad = 46;
-  const vb = `${CENTER - r - pad} ${CENTER - r - pad} ${(r + pad) * 2} ${(r + pad) * 2}`;
-  const placed = layoutBeads(beadIds, lengthMm, r);
-  const chainColor = chainHex || "#5a5a5f";
+  const hex = threadHex || null;
+  const items: LayoutItem[] = beadIds.map((id, i) => {
+    const b = beadById(id);
+    return { key: `${id}-${i}`, sizeMm: b?.sizeMm ?? 8, image: b?.image ?? null };
+  });
+  const empty = items.length === 0;
+  const layoutItems: LayoutItem[] = empty ? [{ key: "empty", sizeMm: 0 }] : items;
+
+  if (style === "chain") {
+    const r = computeChainRingRadius(chainLengthCm);
+    const placements = computeChainNecklacePlacements(layoutItems, chainLengthCm);
+    const maxBeadPx = placements.reduce((m, p) => Math.max(m, p.radiusPx), 4 * SCALE_PX_PER_MM);
+    const cp = computeChainClaspPoint(r);
+    const views = computeFitViews(r, "ellipse", maxBeadPx, Math.max(40, 0.32 * r), null);
+    const vb = viewBoxForZoom(views, views.zDef);
+    return (
+      <svg viewBox={vb} className="h-full w-full" role="img" aria-label="پیش‌نمایش گردنبند زنجیری">
+        <ChainArt d={computeRingPathD(r, "ellipse", 120, 0, true)} linkStyle={chainLinkStyle} hex={chainHex || "#5a5a5f"} />
+        <ChainClasp x={cp.x} y={cp.y} size={Math.max(40, 0.32 * r)} />
+        {placements.map((p) => {
+          const item = p.item as LayoutItem & { image?: string | null };
+          return item.image ? (
+            <image
+              key={p.item.key}
+              href={item.image}
+              x={p.x - p.radiusPx}
+              y={p.y - p.radiusPx}
+              width={2 * p.radiusPx}
+              height={2 * p.radiusPx}
+              clipPath="circle(50%)"
+              transform={`rotate(${p.rotationDeg} ${p.x} ${p.y})`}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          ) : (
+            <circle key={p.item.key} cx={p.x} cy={p.y} r={p.radiusPx} className="fill-brand-light" />
+          );
+        })}
+      </svg>
+    );
+  }
+
+  /* گردنبند نخی — بیضی با شکاف ۲۴ درجه و قفل یا خط قفل خاکستری */
+  const nk = Math.max(60, 10 * 30); // necklaceFullCm ۳۰ سانت
+  const placements = computeBeadPlacements(layoutItems, nk, "ellipse", 0);
+  const r = computeRingRadius(layoutItems, nk, "ellipse", 0);
+  const maxBeadPx = placements.reduce((m, p) => Math.max(m, p.radiusPx), 4 * SCALE_PX_PER_MM);
+  const W = clasp ? computeGapEndpoints(r, "ellipse", 0) : null;
+  const T = Math.min(1.8, Math.max(1, r / 60));
+  const A = clasp && W ? { x: (W.a.x + W.b.x) / 2, y: (W.a.y + W.b.y) / 2, scale: T } : null;
+  const views = computeFitViews(r, "ellipse", maxBeadPx, A ? 64 * A.scale : 0, null);
+  const vb = viewBoxForZoom(views, views.zDef);
+  const lineEnds = computeClaspEndpoints(r);
   return (
-    <svg viewBox={vb} role="img" aria-label="پیش‌نمایش گردنبند">
-      {style === "thread" ? (
-        <circle cx={CENTER} cy={CENTER} r={r} fill="none" stroke={threadHex} strokeWidth={2} strokeDasharray="6 6" opacity={0.5} />
-      ) : (
-        <ChainLinks r={r} colorHex={chainColor} fromDeg={-175} toDeg={175} />
-      )}
-      {placed.map((b, i) => (
-        <image
-          key={`${b.key}-${i}`}
-          href={b.image}
-          x={b.x - b.size / 2}
-          y={b.y - b.size / 2}
-          width={b.size}
-          height={b.size}
-          clipPath="circle(50%)"
-          transform={`rotate(${b.angle + 90} ${b.x} ${b.y})`}
-          preserveAspectRatio="xMidYMid slice"
+    <svg viewBox={vb} className="h-full w-full" role="img" aria-label="پیش‌نمایش گردنبند">
+      <path
+        d={computeRingPathD(r, "ellipse")}
+        fill="none"
+        strokeLinecap="round"
+        strokeWidth={empty ? 2 : 3}
+        strokeDasharray={empty ? "6 6" : undefined}
+        className={hex ? undefined : empty ? "stroke-brand/20" : "stroke-[#c9b8a3]"}
+        style={threadStrokeStyle(hex, empty) ?? undefined}
+      />
+      {clasp && A && W ? (
+        <ClaspArt
+          kind={clasp}
+          x={A.x}
+          y={A.y}
+          scale={A.scale}
+          gap={{ a: W.a, b: W.b }}
+          down
+          threadHex={hex}
+          endBeads={headBeads ?? [null, null]}
+          highlightSlot={highlightSlot ?? null}
+          missingSlots={missingSlots ?? []}
+          onSlotClick={onSlotClick}
         />
-      ))}
-      <LobsterClasp r={r} />
+      ) : (
+        <line x1={lineEnds.a.x} y1={lineEnds.a.y} x2={lineEnds.b.x} y2={lineEnds.b.y} strokeLinecap="round" strokeWidth={5} className="stroke-gray-400" />
+      )}
+      {placements.map((p) => {
+        const item = p.item as LayoutItem & { image?: string | null };
+        return item.image ? (
+          <image
+            key={p.item.key}
+            href={item.image}
+            x={p.x - p.radiusPx}
+            y={p.y - p.radiusPx}
+            width={2 * p.radiusPx}
+            height={2 * p.radiusPx}
+            clipPath="circle(50%)"
+            transform={`rotate(${p.rotationDeg} ${p.x} ${p.y})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        ) : (
+          <circle key={p.item.key} cx={p.x} cy={p.y} r={p.radiusPx} className="fill-brand-light" />
+        );
+      })}
     </svg>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* تسبیح — رندر به سبک اصلی                                            */
+/* ------------------------------------------------------------------ */
 
 export function TasbihArtwork({
   beadIds,
@@ -408,28 +561,48 @@ export function TasbihArtwork({
   headImage?: string | null;
   imameImage?: string | null;
 }) {
-  const r = 66.45;
-  const pad = 42;
-  const vb = `${CENTER - r - pad} ${CENTER - r - pad - 30} ${(r + pad) * 2} ${(r + pad) * 2 + 78}`;
-  const placed = layoutBeads(beadIds.length ? beadIds : Array.from({ length: 33 }, () => 0).map((_, i) => beadIds[i] ?? 0), 152, r);
+  const items: LayoutItem[] = beadIds.map((id, i) => {
+    const b = beadById(id);
+    return { key: `${id}-${i}`, sizeMm: b?.sizeMm ?? 8, image: b?.image ?? null };
+  });
+  const layoutItems: LayoutItem[] = items.length ? items : [{ key: "empty", sizeMm: 0 }];
+  const r = computeRingRadius(layoutItems, 264, "circle", 0);
+  const placements = computeBeadPlacements(layoutItems, 264, "circle", 0);
+  const maxBeadPx = placements.reduce((m, p) => Math.max(m, p.radiusPx), 4 * SCALE_PX_PER_MM);
+  const views = computeFitViews(r, "circle", maxBeadPx, 64 * 1.4, null);
+  const vb = viewBoxForZoom(views, views.zDef);
   const y = CENTER + r;
   return (
-    <svg viewBox={vb} role="img" aria-label="پیش‌نمایش تسبیح">
-      <circle cx={CENTER} cy={CENTER} r={r} fill="none" stroke={threadHex} strokeWidth={2} strokeDasharray="6 6" opacity={0.5} />
-      {placed.map((b, i) => (
-        <image
-          key={`${b.key}-${i}`}
-          href={b.image}
-          x={b.x - b.size / 2}
-          y={b.y - b.size / 2}
-          width={b.size}
-          height={b.size}
-          clipPath="circle(50%)"
-          transform={`rotate(${b.angle + 90} ${b.x} ${b.y})`}
-          preserveAspectRatio="xMidYMid slice"
-        />
-      ))}
-      {/* امام و سر تسبیح */}
+    <svg viewBox={vb} className="h-full w-full" role="img" aria-label="پیش‌نمایش تسبیح">
+      <circle
+        cx={CENTER}
+        cy={CENTER}
+        r={r}
+        fill="none"
+        stroke={threadHex}
+        strokeWidth={items.length ? 2.6 : 2}
+        strokeDasharray={items.length ? undefined : "6 6"}
+        style={{ filter: "drop-shadow(0 0 0.6px rgba(0,0,0,0.55))" }}
+      />
+      {placements.map((p) => {
+        const item = p.item as LayoutItem & { image?: string | null };
+        return item.image ? (
+          <image
+            key={p.item.key}
+            href={item.image}
+            x={p.x - p.radiusPx}
+            y={p.y - p.radiusPx}
+            width={2 * p.radiusPx}
+            height={2 * p.radiusPx}
+            clipPath="circle(50%)"
+            transform={`rotate(${p.rotationDeg} ${p.x} ${p.y})`}
+            preserveAspectRatio="xMidYMid slice"
+          />
+        ) : (
+          <circle key={p.item.key} cx={p.x} cy={p.y} r={p.radiusPx} className="fill-brand-light" />
+        );
+      })}
+      {/* سر تسبیح و امام */}
       <line x1={CENTER} y1={y} x2={CENTER} y2={y + 26} stroke={threadHex} strokeWidth={2.6} strokeLinecap="round" />
       {imameImage && (
         <image
@@ -444,7 +617,6 @@ export function TasbihArtwork({
       )}
       <line x1={CENTER} y1={y + 42} x2={CENTER} y2={y + 58} stroke={threadHex} strokeWidth={2.2} strokeLinecap="round" />
       {headImage && <image href={headImage} x={CENTER - 8} y={y + 56} width={16} height={30} preserveAspectRatio="xMidYMid slice" />}
-      {/* ریشه */}
       {[0, 1, 2].map((i) => (
         <line
           key={i}

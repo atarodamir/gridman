@@ -1,0 +1,1161 @@
+     1→     1→"use client";
+     2→     2→
+     3→     3→import * as React from "react";
+     4→     4→import { BEADS, THREAD_COLORS, type BeadItem } from "@/data/builder-data";
+     5→     5→
+     6→     6→/* ------------------------------------------------------------------ */
+     7→     7→/* موتور رندر زیورآلات — مطابق الگوریتم زیورآلات‌ساز اصلی              */
+     8→     8→/* مقیاس: ۱ میلی‌متر = ۲.۵ واحد SVG — مرکز (200,200)                    */
+     9→     9→/* ------------------------------------------------------------------ */
+    10→    10→
+    11→    11→export const SCALE = 2.5;
+    12→    12→export const CENTER = 200;
+    13→    13→/** فاصله‌ی کامل دستبند از سایز مچ: +۱۵ میلی‌متر (braceletFullCm ۱۶.۷ برای مچ ۱۵.۲) */
+    14→    14→export const WRIST_SLACK_MM = 15;
+    15→    15→export const DEFAULT_WRIST_MM = 152; // حالت خالی: ۱۶.۷ سانت کامل
+    16→    16→
+    17→    17→export type BuilderKind = "bracelet" | "necklace" | "tasbih";
+    18→    18→export type BuilderModel = "plain" | "two_row" | "leather";
+    19→    19→export type ClaspKind = "knot" | "lobster";
+    20→    20→
+    21→    21→export interface PlacedBead {
+    22→    22→  key: string;
+    23→    23→  beadId: number;
+    24→    24→  x: number;
+    25→    25→  y: number;
+    26→    26→  size: number; // واحد svg
+    27→    27→  angle: number; // درجه
+    28→    28→  image: string;
+    29→    29→}
+    30→    30→
+    31→    31→export function beadById(id: number): BeadItem | undefined {
+    32→    32→  return BEADS.find((b) => b.id === id);
+    33→    33→}
+    34→    34→
+    35→    35→/** شعاع نخ بر حسب سایز مچ (mm) */
+    36→    36→export function threadRadius(wristMm: number): number {
+    37→    37→  const full = Math.max(wristMm, 40) + WRIST_SLACK_MM;
+    38→    38→  return (full * SCALE) / (2 * Math.PI);
+    39→    39→}
+    40→    40→
+    41→    41→export function defaultThreadHex(hex?: string): string {
+    42→    42→  return hex || THREAD_COLORS.find((c) => c.id === 16)?.hex || "#1d1d1f";
+    43→    43→}
+    44→    44→
+    45→    45→/**
+    46→    46→ * چیدمان مهره‌ها روی دایره — دقیقاً مانند نمونه‌ی اصلی:
+    47→    47→ * اولین مهره در -21.36 درجه (بالا-راست)، چینش ساعتگرد،
+    48→    48→ * فاصله‌ی زاویه‌ای هر مهره = قطر مهره روی کمان.
+    49→    49→ */
+    50→    50→export function layoutBeads(beadIds: number[], wristMm: number, r?: number): PlacedBead[] {
+    51→    51→  const radius = r ?? threadRadius(wristMm || DEFAULT_WRIST_MM);
+    52→    52→  const out: PlacedBead[] = [];
+    53→    53→  let angle = -21.36;
+    54→    54→  beadIds.forEach((id, i) => {
+    55→    55→    const b = beadById(id);
+    56→    56→    if (!b) return;
+    57→    57→    const size = b.sizeMm * SCALE;
+    58→    58→    out.push({
+    59→    59→      key: `${id}-${i}`,
+    60→    60→      beadId: id,
+    61→    61→      x: CENTER + radius * Math.cos((angle * Math.PI) / 180),
+    62→    62→      y: CENTER + radius * Math.sin((angle * Math.PI) / 180),
+    63→    63→      size,
+    64→    64→      angle,
+    65→    65→      image: b.image,
+    66→    66→    });
+    67→    67→    angle += (size / radius) * (180 / Math.PI);
+    68→    68→  });
+    69→    69→  return out;
+    70→    70→}
+    71→    71→
+    72→    72→/* ------------------------------------------------------------------ */
+    73→    73→/* قفل بافت (knot) — هندسه‌ی نمونه‌ی اصلی، پارامتری روی شعاع            */
+    74→    74→/* ------------------------------------------------------------------ */
+    75→    75→
+    76→    76→function KnotClasp({ r, threadHex, knotImages }: { r: number; threadHex: string; knotImages: [string | null, string | null] }) {
+    77→    77→  const k = r / 66.44718874086631;
+    78→    78→  const outline = "#111113";
+    79→    79→  const thread = threadHex;
+    80→    80→  const knotR = 10 * Math.max(k, 0.72);
+    81→    81→  const anchors: { sx: number; cx1: number; cx2: number; ex: number; bx: number; img: string | null }[] = [
+    82→    82→    { sx: -14.22, cx1: -36.48, cx2: -46.49, ex: -22, bx: -10.5, img: knotImages[0] },
+    83→    83→    { sx: 14.22, cx1: 36.48, cx2: 46.49, ex: 22, bx: 10.5, img: knotImages[1] },
+    84→    84→  ];
+    85→    85→  const yS = 57.75;
+    86→    86→  const yC1 = 42.16;
+    87→    87→  const yC2 = 37.15;
+    88→    88→  const yE = 19.34;
+    89→    89→  const rectW = 34 * k;
+    90→    90→  const rectH = 12.24 * k;
+    91→    91→  const rectY = 200 + 57.75 * k;
+    92→    92→  const rectX = 200 - rectW / 2;
+    93→    93→  const lines = [0, 1, 2, 3, 4, 5, 6].map((j) => 184.23 + j * 4.857);
+    94→    94→  return (
+    95→    95→    <g>
+    96→    96→      {/* دنباله‌ی نخ کشی دو طرف گره */}
+    97→    97→      {[-1, 1].map((s) => (
+    98→    98→        <g key={`tail${s}`}>
+    99→    99→          <line
+   100→   100→            x1={200 + s * 19.53 * k}
+   101→   101→            y1={rectY + rectH / 2}
+   102→   102→            x2={200 + s * 17 * k}
+   103→   103→            y2={rectY + rectH / 2}
+   104→   104→            stroke={outline}
+   105→   105→            strokeWidth={4 * k}
+   106→   106→            strokeLinecap="round"
+   107→   107→          />
+   108→   108→          <line
+   109→   109→            x1={200 + s * 19.53 * k}
+   110→   110→            y1={rectY + rectH / 2}
+   111→   111→            x2={200 + s * 17 * k}
+   112→   112→            y2={rectY + rectH / 2}
+   113→   113→            stroke={thread}
+   114→   114→            strokeWidth={2.4 * k}
+   115→   115→            strokeLinecap="round"
+   116→   116→          />
+   117→   117→        </g>
+   118→   118→      ))}
+   119→   119→      {anchors.map((a, idx) => {
+   120→   120→        const path = `M ${200 + a.sx * k} ${200 + yS * k} C ${200 + a.cx1 * k} ${200 + yC1 * k}, ${200 + a.cx2 * k} ${200 + yC2 * k}, ${200 + a.ex * k} ${200 + yE * k}`;
+   121→   121→        return (
+   122→   122→          <g key={idx}>
+   123→   123→            <path d={path} fill="none" stroke={outline} strokeWidth={4 * k} strokeLinecap="round" />
+   124→   124→            <path d={path} fill="none" stroke={thread} strokeWidth={2.4 * k} strokeLinecap="round" />
+   125→   125→            {/* مهره‌ی گره */}
+   126→   126→            <circle cx={200 + a.bx * k} cy={200 + yE * k} r={knotR} fill="#eef3ee" stroke={outline} strokeWidth={0.8} />
+   127→   127→            {a.img && (
+   128→   128→              <image
+   129→   129→                href={a.img}
+   130→   130→                x={200 + a.bx * k - knotR}
+   131→   131→                y={200 + yE * k - knotR}
+   132→   132→                width={knotR * 2}
+   133→   133→                height={knotR * 2}
+   134→   134→                clipPath="circle(50%)"
+   135→   135→                preserveAspectRatio="xMidYMid slice"
+   136→   136→              />
+   137→   137→            )}
+   138→   138→            <circle cx={200 + a.ex * k} cy={200 + yE * k} r={2.2 * k} fill={outline} />
+   139→   139→          </g>
+   140→   140→        );
+   141→   141→      })}
+   142→   142→      {/* جعبه‌ی گره‌بافته با نخ رنگی */}
+   143→   143→      <rect
+   144→   144→        x={rectX}
+   145→   145→        y={rectY}
+   146→   146→        width={rectW}
+   147→   147→        height={rectH}
+   148→   148→        rx={3.34 * k}
+   149→   149→        fill={thread}
+   150→   150→        stroke={outline}
+   151→   151→        strokeWidth={1.4 * k}
+   152→   152→      />
+   153→   153→      {lines.map((lx, j) => {
+   154→   154→        const x1 = rectX + (lx - 183) * k;
+   155→   155→        const y1 = rectY + 1.5 * k;
+   156→   156→        const y2 = rectY + rectH - 1.5 * k;
+   157→   157→        return (
+   158→   158→          <g key={j}>
+   159→   159→            <line x1={x1} y1={y1} x2={x1 + 2.4 * k} y2={y2} stroke={outline} strokeWidth={1.4 * k} />
+   160→   160→            <line x1={x1 + 1 * k} y1={y1} x2={x1 + 1 * k + 2.4 * k} y2={y2} stroke="#6c6c6d" strokeWidth={0.7 * k} opacity={0.75} />
+   161→   161→          </g>
+   162→   162→        );
+   163→   163→      })}
+   164→   164→      <line x1={rectX} y1={rectY + 1.5 * k} x2={rectX} y2={rectY + rectH - 1.5 * k} stroke={outline} strokeWidth={2.4 * k} />
+   165→   165→      <line x1={rectX + rectW} y1={rectY + 1.5 * k} x2={rectX + rectW} y2={rectY + rectH - 1.5 * k} stroke={outline} strokeWidth={2.4 * k} />
+   166→   166→    </g>
+   167→   167→  );
+   168→   168→}
+   169→   169→
+   170→   170→/* قفل طوطی (lobster) — فلزی */
+   171→   171→function LobsterClasp({ r }: { r: number }) {
+   172→   172→  const k = Math.max(r / 66.44718874086631, 0.72);
+   173→   173→  const y = 200 + r;
+   174→   174→  return (
+   175→   175→    <g>
+   176→   176→      <circle cx={200} cy={y + 2 * k} r={6.5 * k} fill="none" stroke="#111113" strokeWidth={4 * k} />
+   177→   177→      <circle cx={200} cy={y + 2 * k} r={6.5 * k} fill="none" stroke="#3a3d42" strokeWidth={2 * k} />
+   178→   178→      <g transform={`translate(200 ${y + 10 * k}) scale(${k})`}>
+   179→   179→        <path
+   180→   180→          d="M 0 0 C -7 1, -10 5, -9 11 C -8 16, -4 19, 0 19 C 4 19, 8 16, 9 11 C 10 5, 7 1, 0 0 Z M 0 4 C -3.5 4.5, -5.5 7, -5 10.5 C -4.5 13.5, -2.4 15.4, 0 15.4 C 2.4 15.4, 4.5 13.5, 5 10.5 C 5.5 7, 3.5 4.5, 0 4 Z"
+   181→   181→          fill="#c9ccd2"
+   182→   182→          stroke="#111113"
+   183→   183→          strokeWidth={1.3}
+   184→   184→        />
+   185→   185→        <path
+   186→   186→          d="M 0 0 C 0 -5, 2.5 -8, 7 -8.5 C 10.5 -8.8, 12.5 -6.5, 12 -3.5 C 11.7 -1.6, 10.3 -0.4, 8.6 -0.6 L 7.4 -2.6 C 8.6 -2.9, 9.4 -3.6, 9.3 -4.8 C 9.1 -6.2, 7.6 -6.7, 5.6 -6 C 2.6 -5, 1.6 -2.8, 1.8 0.2 Z"
+   187→   187→          fill="#dfe2e7"
+   188→   188→          stroke="#111113"
+   189→   189→          strokeWidth={1.3}
+   190→   190→        />
+   191→   191→        <circle cx={7.6} cy={-5.2} r={1.5} fill="#111113" />
+   192→   192→        <line x1={-4.5} y1={16.5} x2={-1.5} y2={20.5} stroke="#111113" strokeWidth={2} strokeLinecap="round" />
+   193→   193→        <circle cx={-1.8} cy={21.3} r={1.7} fill="none" stroke="#111113" strokeWidth={1.3} />
+   194→   194→      </g>
+   195→   195→    </g>
+   196→   196→  );
+   197→   197→}
+   198→   198→
+   199→   199→/* حلقه‌های زنجیر برای گردنبند زنجیری */
+   200→   200→function ChainLinks({ r, colorHex, fromDeg, toDeg }: { r: number; colorHex: string; fromDeg: number; toDeg: number }) {
+   201→   201→  const links = [];
+   202→   202→  const step = 9; // درجه
+   203→   203→  for (let a = fromDeg; a < toDeg; a += step) {
+   204→   204→    const rad = (a * Math.PI) / 180;
+   205→   205→    const x = CENTER + r * Math.cos(rad);
+   206→   206→    const y = CENTER + r * Math.sin(rad);
+   207→   207→    links.push(
+   208→   208→      <ellipse
+   209→   209→        key={a}
+   210→   210→        cx={x}
+   211→   211→        cy={y}
+   212→   212→        rx={5.4}
+   213→   213→        ry={3.8}
+   214→   214→        fill="none"
+   215→   215→        stroke={colorHex}
+   216→   216→        strokeWidth={2.1}
+   217→   217→        transform={`rotate(${a + 90} ${x} ${y})`}
+   218→   218→      />
+   219→   219→    );
+   220→   220→  }
+   221→   221→  return <g opacity={0.95}>{links}</g>;
+   222→   222→}
+   223→   223→
+   224→   224→/* ------------------------------------------------------------------ */
+   225→   225→
+   226→   226→export interface BraceletDesignSpec {
+   227→   227→  beadIds: number[];
+   228→   228→  wristMm: number;
+   229→   229→  threadHex: string;
+   230→   230→  clasp: ClaspKind;
+   231→   231→  model?: BuilderModel;
+   232→   232→  leatherHex?: string | null;
+   233→   233→  knotImages?: [string | null, string | null];
+   234→   234→}
+   235→   235→
+   236→   236→/** SVG کامل یک دستبند — برای بوم بیلدر و کارت نمونه‌کارها */
+   237→   237→export function BraceletArtwork({
+   238→   238→  spec,
+   239→   239→  className,
+   240→   240→  interactive = false,
+   241→   241→  onBeadClick,
+   242→   242→  showDropHint = false,
+   243→   243→  dropAngle,
+   244→   244→}: {
+   245→   245→  spec: BraceletDesignSpec;
+   246→   246→  className?: string;
+   247→   247→  interactive?: boolean;
+   248→   248→  onBeadClick?: (index: number) => void;
+   249→   249→  showDropHint?: boolean;
+   250→   250→  dropAngle?: number;
+   251→   251→}) {
+   252→   252→  const { beadIds, wristMm, threadHex, clasp, model = "plain", leatherHex, knotImages } = spec;
+   253→   253→  const wrist = wristMm || DEFAULT_WRIST_MM;
+   254→   254→  const r = threadRadius(wrist);
+   255→   255→  const pad = 42.07;
+   256→   256→  const vb = `${CENTER - r - pad} ${CENTER - r - pad} ${(r + pad) * 2} ${(r + pad) * 2}`;
+   257→   257→
+   258→   258→  const placed = layoutBeads(beadIds, wrist, r);
+   259→   259→  const isTwoRow = model === "two_row";
+   260→   260→  const isLeather = model === "leather";
+   261→   261→
+   262→   262→  // دو ردیفه: تقسیم مهره‌ها بین دو دایره‌ی هم‌مرکز
+   263→   263→  const rowA = isTwoRow ? placed.filter((_, i) => i % 2 === 0) : placed;
+   264→   264→  const rowB = isTwoRow ? placed.filter((_, i) => i % 2 === 1) : [];
+   265→   265→  const rA = r - 11 * (r / 66.45);
+   266→   266→  const rB = r + 11 * (r / 66.45);
+   267→   267→  const reLayout = (list: PlacedBead[], radius: number) =>
+   268→   268→    list.map((b, i) => {
+   269→   269→      const step = (b.size / radius) * (180 / Math.PI);
+   270→   270→      const a = -21.36 + i * step * 2.05;
+   271→   271→      return { ...b, x: CENTER + radius * Math.cos((a * Math.PI) / 180), y: CENTER + radius * Math.sin((a * Math.PI) / 180), angle: a };
+   272→   272→    });
+   273→   273→  const rowAP = isTwoRow ? reLayout(rowA, rA) : rowA;
+   274→   274→  const rowBP = isTwoRow ? reLayout(rowB, rB) : [];
+   275→   275→
+   276→   276→  const hintAngle = dropAngle ?? 8.6;
+   277→   277→  const hintRad = (hintAngle * Math.PI) / 180;
+   278→   278→
+   279→   279→  return (
+   280→   280→    <svg viewBox={vb} className={className} role="img" aria-label="پیش‌نمایش زیورآلات">
+   281→   281→      {/* نخ */}
+   282→   282→      <circle
+   283→   283→        cx={CENTER}
+   284→   284→        cy={CENTER}
+   285→   285→        r={r}
+   286→   286→        fill="none"
+   287→   287→        stroke={isLeather && leatherHex ? leatherHex : threadHex}
+   288→   288→        strokeLinecap="round"
+   289→   289→        strokeWidth={isLeather ? 4.4 : 2}
+   290→   290→        strokeDasharray={isLeather ? undefined : "6 6"}
+   291→   291→        style={{ opacity: isLeather ? 0.9 : 0.5, filter: "drop-shadow(0 0 0.6px rgba(0,0,0,0.55))" }}
+   292→   292→      />
+   293→   293→      {isLeather && leatherHex && (
+   294→   294→        <circle
+   295→   295→          cx={CENTER}
+   296→   296→          cy={CENTER}
+   297→   297→          r={r + 4}
+   298→   298→          fill="none"
+   299→   299→          stroke={leatherHex}
+   300→   300→          strokeLinecap="round"
+   301→   301→          strokeWidth={3.2}
+   302→   302→          opacity={0.75}
+   303→   303→        />
+   304→   304→      )}
+   305→   305→
+   306→   306→      {/* راهنمای محل مهره‌ی بعدی */}
+   307→   307→      {showDropHint && (
+   308→   308→        <circle
+   309→   309→          cx={CENTER + r * Math.cos(hintRad)}
+   310→   310→          cy={CENTER + r * Math.sin(hintRad)}
+   311→   311→          r={10}
+   312→   312→          fill="none"
+   313→   313→          stroke="#156563"
+   314→   314→          strokeWidth={2}
+   315→   315→          strokeDasharray="5 4"
+   316→   316→          opacity={0.6}
+   317→   317→          pointerEvents="none"
+   318→   318→          className="animate-pulse motion-reduce:animate-none"
+   319→   319→        />
+   320→   320→      )}
+   321→   321→
+   322→   322→      {/* مهره‌ها */}
+   323→   323→      {[...rowAP, ...rowBP].map((b, i) => (
+   324→   324→        <g
+   325→   325→          key={`${b.key}-${i}`}
+   326→   326→          onClick={interactive && onBeadClick ? () => onBeadClick(i) : undefined}
+   327→   327→          className={interactive ? "cursor-pointer" : undefined}
+   328→   328→        >
+   329→   329→          <image
+   330→   330→            href={b.image}
+   331→   331→            x={b.x - b.size / 2}
+   332→   332→            y={b.y - b.size / 2}
+   333→   333→            width={b.size}
+   334→   334→            height={b.size}
+   335→   335→            clipPath="circle(50%)"
+   336→   336→            transform={`rotate(${b.angle + 90} ${b.x} ${b.y})`}
+   337→   337→            preserveAspectRatio="xMidYMid slice"
+   338→   338→          />
+   339→   339→          <circle cx={b.x} cy={b.y} r={b.size / 2} fill="transparent" />
+   340→   340→        </g>
+   341→   341→      ))}
+   342→   342→
+   343→   343→      {/* قفل — فقط وقتی مهره‌ای چیده شده */}
+   344→   344→      {beadIds.length > 0 &&
+   345→   345→        (clasp === "knot" ? (
+   346→   346→          <KnotClasp r={r} threadHex={threadHex} knotImages={knotImages ?? [null, null]} />
+   347→   347→        ) : (
+   348→   348→          <LobsterClasp r={r} />
+   349→   349→        ))}
+   350→   350→    </svg>
+   351→   351→  );
+   352→   352→}
+   353→   353→
+   354→   354→/* ------------------------------------------------------------------ */
+   355→   355→/* رندر گردنبند و تسبیح                                                */
+   356→   356→/* ------------------------------------------------------------------ */
+   357→   357→
+   358→   358→export function NecklaceArtwork({
+   359→   359→  beadIds,
+   360→   360→  style,
+   361→   361→  threadHex,
+   362→   362→  chainHex,
+   363→   363→}: {
+   364→   364→  beadIds: number[];
+   365→   365→  style: "thread" | "chain";
+   366→   366→  threadHex: string;
+   367→   367→  chainHex?: string;
+   368→   368→}) {
+   369→   369→  const lengthMm = 450; // ۴۵ سانت
+   370→   370→  const r = threadRadius(lengthMm) * 1.9;
+   371→   371→  const pad = 46;
+   372→   372→  const vb = `${CENTER - r - pad} ${CENTER - r - pad} ${(r + pad) * 2} ${(r + pad) * 2}`;
+   373→   373→  const placed = layoutBeads(beadIds, lengthMm, r);
+   374→   374→  const chainColor = chainHex || "#5a5a5f";
+   375→   375→  return (
+   376→   376→    <svg viewBox={vb} role="img" aria-label="پیش‌نمایش گردنبند">
+   377→   377→      {style === "thread" ? (
+   378→   378→        <circle cx={CENTER} cy={CENTER} r={r} fill="none" stroke={threadHex} strokeWidth={2} strokeDasharray="6 6" opacity={0.5} />
+   379→   379→      ) : (
+   380→   380→        <ChainLinks r={r} colorHex={chainColor} fromDeg={-175} toDeg={175} />
+   381→   381→      )}
+   382→   382→      {placed.map((b, i) => (
+   383→   383→        <image
+   384→   384→          key={`${b.key}-${i}`}
+   385→   385→          href={b.image}
+   386→   386→          x={b.x - b.size / 2}
+   387→   387→          y={b.y - b.size / 2}
+   388→   388→          width={b.size}
+   389→   389→          height={b.size}
+   390→   390→          clipPath="circle(50%)"
+   391→   391→          transform={`rotate(${b.angle + 90} ${b.x} ${b.y})`}
+   392→   392→          preserveAspectRatio="xMidYMid slice"
+   393→   393→        />
+   394→   394→      ))}
+   395→   395→      <LobsterClasp r={r} />
+   396→   396→    </svg>
+   397→   397→  );
+   398→   398→}
+   399→   399→
+   400→   400→export function TasbihArtwork({
+   401→   401→  beadIds,
+   402→   402→  threadHex,
+   403→   403→  headImage,
+   404→   404→  imameImage,
+   405→   405→}: {
+   406→   406→  beadIds: number[];
+   407→   407→  threadHex: string;
+   408→   408→  headImage?: string | null;
+   409→   409→  imameImage?: string | null;
+   410→   410→}) {
+   411→   411→  const r = 66.45;
+   412→   412→  const pad = 42;
+   413→   413→  const vb = `${CENTER - r - pad} ${CENTER - r - pad - 30} ${(r + pad) * 2} ${(r + pad) * 2 + 78}`;
+   414→   414→  const placed = layoutBeads(beadIds.length ? beadIds : Array.from({ length: 33 }, () => 0).map((_, i) => beadIds[i] ?? 0), 152, r);
+   415→   415→  const y = CENTER + r;
+   416→   416→  return (
+   417→   417→    <svg viewBox={vb} role="img" aria-label="پیش‌نمایش تسبیح">
+   418→   418→      <circle cx={CENTER} cy={CENTER} r={r} fill="none" stroke={threadHex} strokeWidth={2} strokeDasharray="6 6" opacity={0.5} />
+   419→   419→      {placed.map((b, i) => (
+   420→   420→        <image
+   421→   421→          key={`${b.key}-${i}`}
+   422→   422→          href={b.image}
+   423→   423→          x={b.x - b.size / 2}
+   424→   424→          y={b.y - b.size / 2}
+   425→   425→          width={b.size}
+   426→   426→          height={b.size}
+   427→   427→          clipPath="circle(50%)"
+   428→   428→          transform={`rotate(${b.angle + 90} ${b.x} ${b.y})`}
+   429→   429→          preserveAspectRatio="xMidYMid slice"
+   430→   430→        />
+   431→   431→      ))}
+   432→   432→      {/* امام و سر تسبیح */}
+   433→   433→      <line x1={CENTER} y1={y} x2={CENTER} y2={y + 26} stroke={threadHex} strokeWidth={2.6} strokeLinecap="round" />
+   434→   434→      {imameImage && (
+   435→   435→        <image
+   436→   436→          href={imameImage}
+   437→   437→          x={CENTER - 9}
+   438→   438→          y={y + 24}
+   439→   439→          width={18}
+   440→   440→          height={18}
+   441→   441→          clipPath="circle(50%)"
+   442→   442→          preserveAspectRatio="xMidYMid slice"
+   443→   443→        />
+   444→   444→      )}
+   445→   445→      <line x1={CENTER} y1={y + 42} x2={CENTER} y2={y + 58} stroke={threadHex} strokeWidth={2.2} strokeLinecap="round" />
+   446→   446→      {headImage && <image href={headImage} x={CENTER - 8} y={y + 56} width={16} height={30} preserveAspectRatio="xMidYMid slice" />}
+   447→   447→      {/* ریشه */}
+   448→   448→      {[0, 1, 2].map((i) => (
+   449→   449→        <line
+   450→   450→          key={i}
+   451→   451→          x1={CENTER + (i - 1) * 5}
+   452→   452→          y1={y + 86}
+   453→   453→          x2={CENTER + (i - 1) * 9}
+   454→   454→          y2={y + 100 + i * 3}
+   455→   455→          stroke={threadHex}
+   456→   456→          strokeWidth={1.6}
+   457→   457→          strokeLinecap="round"
+   458→   458→        />
+   459→   459→      ))}
+   460→   460→    </svg>
+   461→   461→  );
+   462→   462→}
+   463→   463→
+   464→   464→
+   465→   465→/* ------------------------------------------------------------------ */
+   466→   466→/* بخش سازگاری با اجزای دیگر سایت (BraceletRenderer، BeadPreview)      */
+   467→   467→/* ------------------------------------------------------------------ */
+   468→   468→
+   469→   469→import { memo, useId } from "react";
+   470→   470→import { cnImages } from "@/lib/format";
+   471→   471→
+   472→   472→export type Bead = {
+   473→   473→  id: string;
+   474→   474→  name: string;
+   475→   475→  size: number; // 8 | 6 | 4
+   476→   476→  color: string;
+   477→   477→  color2: string;
+   478→   478→  price: number;
+   479→   479→};
+   480→   480→
+   481→   481→export type DesignConfig = {
+   482→   482→  type: "bracelet" | "necklace" | "rosary";
+   483→   483→  style: "single" | "double" | "leather";
+   484→   484→  thread: string;
+   485→   485→  beads: Bead[];
+   486→   486→  clasp?: string;
+   487→   487→};
+   488→   488→
+   489→   489→export function parseDesign(json: string | null | undefined): DesignConfig | null {
+   490→   490→  if (!json) return null;
+   491→   491→  try {
+   492→   492→    const cfg = JSON.parse(json);
+   493→   493→    if (!cfg?.beads || !Array.isArray(cfg.beads)) return null;
+   494→   494→    return cfg as DesignConfig;
+   495→   495→  } catch {
+   496→   496→    return null;
+   497→   497→  }
+   498→   498→}
+   499→   499→
+   500→   500→/* ---------- stone surface patterns ---------- */
+   501→   501→
+   502→   502→export type StonePattern =
+   503→   503→  | "glassy" // transparent quartz family
+   504→   504→  | "banded" // agate layers
+   505→   505→  | "speckle" // jasper / granite mix
+   506→   506→  | "chatoyant" // tiger eye fibers
+   507→   507→  | "flash" // labradorite schiller
+   508→   508→  | "glitter" // sunstone sparkles
+   509→   509→  | "metallic" // pyrite
+   510→   510→  | "matte" // obsidian / howlite
+   511→   511→  | "granular" // lapis / sodalite
+   512→   512→  | "smooth"; // default jade / aventurine
+   513→   513→
+   514→   514→const PATTERN_HINTS: [RegExp, StonePattern][] = [
+   515→   515→  [/عقیق|اپالیت|کارنلین|عقیق خزه|بوتسوانا/i, "banded"],
+   516→   516→  [/چشم ببر|شاهین/i, "chatoyant"],
+   517→   517→  [/لابرادوریت|لاروکیت/i, "flash"],
+   518→   518→  [/سان استون|آونتورین/i, "glitter"],
+   519→   519→  [/پیریت/i, "metallic"],
+   520→   520→  [/آبسیدین|هائولیت|تورمالین مشکی|عقیق مشکی/i, "matte"],
+   521→   521→  [/لاجورد|سودالیت/i, "granular"],
+   522→   522→  [/جاسپر|اوناکیت|گرانیت|خزه/i, "speckle"],
+   523→   523→  [/کوارتز|آمیتیست|سیترین|فلوریت|مون استون|توت فرنگی|یشم سبز/i, "glassy"],
+   524→   524→];
+   525→   525→
+   526→   526→export function patternOf(name: string): StonePattern {
+   527→   527→  for (const [re, p] of PATTERN_HINTS) if (re.test(name)) return p;
+   528→   528→  return "smooth";
+   529→   529→}
+   530→   530→
+   531→   531→/** deterministic pseudo-random from string (stable speckles) */
+   532→   532→function seeded(seed: string) {
+   533→   533→  let h = 2166136261;
+   534→   534→  for (let i = 0; i < seed.length; i++) {
+   535→   535→    h ^= seed.charCodeAt(i);
+   536→   536→    h = Math.imul(h, 16777619);
+   537→   537→  }
+   538→   538→  return () => {
+   539→   539→    h += 0x6d2b79f5;
+   540→   540→    let t = h;
+   541→   541→    t = Math.imul(t ^ (t >>> 15), t | 1);
+   542→   542→    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+   543→   543→    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+   544→   544→  };
+   545→   545→}
+   546→   546→
+   547→   547→function shade(hex: string, amt: number): string {
+   548→   548→  const m = hex.replace("#", "");
+   549→   549→  const full = m.length === 3 ? m.split("").map((c) => c + c).join("") : m;
+   550→   550→  const num = parseInt(full, 16);
+   551→   551→  const r = Math.min(255, Math.max(0, ((num >> 16) & 255) + amt));
+   552→   552→  const g = Math.min(255, Math.max(0, ((num >> 8) & 255) + amt));
+   553→   553→  const b = Math.min(255, Math.max(0, (num & 255) + amt));
+   554→   554→  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+   555→   555→}
+   556→   556→
+   557→   557→/** pattern overlays drawn inside the bead circle */
+   558→   558→function PatternArt({
+   559→   559→  pattern,
+   560→   560→  cx,
+   561→   561→  cy,
+   562→   562→  r,
+   563→   563→  color,
+   564→   564→  color2,
+   565→   565→  clipId,
+   566→   566→}: {
+   567→   567→  pattern: StonePattern;
+   568→   568→  cx: number;
+   569→   569→  cy: number;
+   570→   570→  r: number;
+   571→   571→  color: string;
+   572→   572→  color2: string;
+   573→   573→  clipId: string;
+   574→   574→}) {
+   575→   575→  const clip = clipId;
+   576→   576→  const rnd = seeded(`${clipId}-${pattern}-${cx}${cy}`);
+   577→   577→  const dark = shade(color2, -28);
+   578→   578→  const light = shade(color, 42);
+   579→   579→
+   580→   580→  if (pattern === "banded") {
+   581→   581→    return (
+   582→   582→      <g clipPath={`url(#${clip})`}>
+   583→   583→        <path
+   584→   584→          d={`M ${cx - r * 1.4} ${cy - r * 0.35} Q ${cx} ${cy + r * 0.15} ${cx + r * 1.4} ${cy - r * 0.25}`}
+   585→   585→          stroke={light}
+   586→   586→          strokeWidth={r * 0.28}
+   587→   587→          fill="none"
+   588→   588→          opacity="0.45"
+   589→   589→        />
+   590→   590→        <path
+   591→   591→          d={`M ${cx - r * 1.4} ${cy + r * 0.2} Q ${cx} ${cy + r * 0.62} ${cx + r * 1.4} ${cy + r * 0.3}`}
+   592→   592→          stroke={dark}
+   593→   593→          strokeWidth={r * 0.22}
+   594→   594→          fill="none"
+   595→   595→          opacity="0.4"
+   596→   596→        />
+   597→   597→        <path
+   598→   598→          d={`M ${cx - r * 1.4} ${cy + r * 0.6} Q ${cx} ${cy + r * 0.95} ${cx + r * 1.4} ${cy + r * 0.65}`}
+   599→   599→          stroke={light}
+   600→   600→          strokeWidth={r * 0.16}
+   601→   601→          fill="none"
+   602→   602→          opacity="0.35"
+   603→   603→        />
+   604→   604→      </g>
+   605→   605→    );
+   606→   606→  }
+   607→   607→
+   608→   608→  if (pattern === "speckle") {
+   609→   609→    return (
+   610→   610→      <g clipPath={`url(#${clip})`}>
+   611→   611→        {Array.from({ length: 9 }).map((_, i) => {
+   612→   612→          // rejection sampling (no trig) => identical floats on server & client
+   613→   613→          let rx = 1;
+   614→   614→          let ry = 1;
+   615→   615→          do {
+   616→   616→            rx = rnd() * 2 - 1;
+   617→   617→            ry = rnd() * 2 - 1;
+   618→   618→          } while (rx * rx + ry * ry > 1);
+   619→   619→          const pr = r * (0.08 + rnd() * 0.1);
+   620→   620→          return (
+   621→   621→            <circle
+   622→   622→              key={i}
+   623→   623→              cx={cx + rx * r * 0.85}
+   624→   624→              cy={cy + ry * r * 0.85}
+   625→   625→              r={pr}
+   626→   626→              fill={i % 2 ? light : dark}
+   627→   627→              opacity="0.5"
+   628→   628→            />
+   629→   629→          );
+   630→   630→        })}
+   631→   631→      </g>
+   632→   632→    );
+   633→   633→  }
+   634→   634→
+   635→   635→  if (pattern === "chatoyant") {
+   636→   636→    return (
+   637→   637→      <g clipPath={`url(#${clip})`} opacity="0.5">
+   638→   638→        {[0, 1, 2].map((i) => (
+   639→   639→          <rect
+   640→   640→            key={i}
+   641→   641→            x={cx - r}
+   642→   642→            y={cy - r * 0.55 + i * r * 0.52}
+   643→   643→            width={r * 2}
+   644→   644→            height={r * 0.22}
+   645→   645→            rx={r * 0.11}
+   646→   646→            fill={i === 1 ? light : dark}
+   647→   647→            transform={`rotate(-18 ${cx} ${cy})`}
+   648→   648→          />
+   649→   649→        ))}
+   650→   650→      </g>
+   651→   651→    );
+   652→   652→  }
+   653→   653→
+   654→   654→  if (pattern === "flash") {
+   655→   655→    return (
+   656→   656→      <g clipPath={`url(#${clip})`}>
+   657→   657→        <path
+   658→   658→          d={`M ${cx - r} ${cy + r * 0.1} L ${cx + r * 0.35} ${cy - r} L ${cx + r} ${cy - r * 0.55} L ${cx + r * 0.2} ${cy + r} Z`}
+   659→   659→          fill="#9fd8e8"
+   660→   660→          opacity="0.5"
+   661→   661→          transform={`rotate(${rnd() * 60 - 30} ${cx} ${cy})`}
+   662→   662→        />
+   663→   663→        <path
+   664→   664→          d={`M ${cx - r} ${cy + r * 0.5} L ${cx + r * 0.1} ${cy - r} L ${cx + r * 0.5} ${cy - r} L ${cx - r * 0.4} ${cy + r} Z`}
+   665→   665→          fill="#e8c98a"
+   666→   666→          opacity="0.35"
+   667→   667→        />
+   668→   668→      </g>
+   669→   669→    );
+   670→   670→  }
+   671→   671→
+   672→   672→  if (pattern === "glitter") {
+   673→   673→    return (
+   674→   674→      <g clipPath={`url(#${clip})`}>
+   675→   675→        {Array.from({ length: 7 }).map((_, i) => {
+   676→   676→          let rx = 1;
+   677→   677→          let ry = 1;
+   678→   678→          do {
+   679→   679→            rx = rnd() * 2 - 1;
+   680→   680→            ry = rnd() * 2 - 1;
+   681→   681→          } while (rx * rx + ry * ry > 1);
+   682→   682→          return (
+   683→   683→            <circle
+   684→   684→              key={i}
+   685→   685→              cx={cx + rx * r * 0.8}
+   686→   686→              cy={cy + ry * r * 0.8}
+   687→   687→              r={r * 0.055}
+   688→   688→              fill={shade(color, 80)}
+   689→   689→              opacity="0.9"
+   690→   690→            />
+   691→   691→          );
+   692→   692→        })}
+   693→   693→      </g>
+   694→   694→    );
+   695→   695→  }
+   696→   696→
+   697→   697→  if (pattern === "metallic") {
+   698→   698→    return (
+   699→   699→      <g clipPath={`url(#${clip})`}>
+   700→   700→        <path
+   701→   701→          d={`M ${cx - r} ${cy - r * 0.2} Q ${cx} ${cy + r * 0.5} ${cx + r} ${cy - r * 0.1}`}
+   702→   702→          stroke={shade(color, 55)}
+   703→   703→          strokeWidth={r * 0.3}
+   704→   704→          fill="none"
+   705→   705→          opacity="0.6"
+   706→   706→        />
+   707→   707→        <ellipse cx={cx - r * 0.3} cy={cy + r * 0.35} rx={r * 0.3} ry={r * 0.16} fill={light} opacity="0.5" />
+   708→   708→      </g>
+   709→   709→    );
+   710→   710→  }
+   711→   711→
+   712→   712→  if (pattern === "granular") {
+   713→   713→    return (
+   714→   714→      <g clipPath={`url(#${clip})`}>
+   715→   715→        {Array.from({ length: 6 }).map((_, i) => {
+   716→   716→          let rx = 1;
+   717→   717→          let ry = 1;
+   718→   718→          do {
+   719→   719→            rx = rnd() * 2 - 1;
+   720→   720→            ry = rnd() * 2 - 1;
+   721→   721→          } while (rx * rx + ry * ry > 1);
+   722→   722→          return (
+   723→   723→            <circle
+   724→   724→              key={i}
+   725→   725→              cx={cx + rx * r * 0.75}
+   726→   726→              cy={cy + ry * r * 0.75}
+   727→   727→              r={r * 0.07}
+   728→   728→              fill={shade(color, 46)}
+   729→   729→              opacity="0.55"
+   730→   730→            />
+   731→   731→          );
+   732→   732→        })}
+   733→   733→        <path
+   734→   734→          d={`M ${cx - r * 1.2} ${cy + r * 0.45} Q ${cx} ${cy + r * 0.8} ${cx + r * 1.2} ${cy + r * 0.5}`}
+   735→   735→          stroke={light}
+   736→   736→          strokeWidth={r * 0.14}
+   737→   737→          fill="none"
+   738→   738→          opacity="0.3"
+   739→   739→        />
+   740→   740→      </g>
+   741→   741→    );
+   742→   742→  }
+   743→   743→
+   744→   744→  if (pattern === "glassy") {
+   745→   745→    return (
+   746→   746→      <g clipPath={`url(#${clip})`}>
+   747→   747→        <ellipse cx={cx + r * 0.28} cy={cy + r * 0.3} rx={r * 0.42} ry={r * 0.2} fill={shade(color, 60)} opacity="0.35" transform={`rotate(-30 ${cx + r * 0.28} ${cy + r * 0.3})`} />
+   748→   748→        <ellipse cx={cx - r * 0.35} cy={cy - r * 0.2} rx={r * 0.2} ry={r * 0.1} fill="#ffffff" opacity="0.3" transform={`rotate(-20 ${cx - r * 0.35} ${cy - r * 0.2})`} />
+   749→   749→      </g>
+   750→   750→    );
+   751→   751→  }
+   752→   752→
+   753→   753→  if (pattern === "matte") {
+   754→   754→    return (
+   755→   755→      <g clipPath={`url(#${clip})`}>
+   756→   756→        <ellipse cx={cx + r * 0.15} cy={cy + r * 0.42} rx={r * 0.55} ry={r * 0.3} fill={dark} opacity="0.35" />
+   757→   757→      </g>
+   758→   758→    );
+   759→   759→  }
+   760→   760→
+   761→   761→  return null;
+   762→   762→}
+   763→   763→
+   764→   764→/* ---------- single bead sphere ---------- */
+   765→   765→
+   766→   766→function BeadSphere({
+   767→   767→  cx,
+   768→   768→  cy,
+   769→   769→  r,
+   770→   770→  color,
+   771→   771→  color2,
+   772→   772→  id,
+   773→   773→  uid,
+   774→   774→  onClick,
+   775→   775→  selected = false,
+   776→   776→  highlight = true,
+   777→   777→  pattern,
+   778→   778→}: {
+   779→   779→  cx: number;
+   780→   780→  cy: number;
+   781→   781→  r: number;
+   782→   782→  color: string;
+   783→   783→  color2: string;
+   784→   784→  id: string;
+   785→   785→  uid: string;
+   786→   786→  onClick?: () => void;
+   787→   787→  selected?: boolean;
+   788→   788→  highlight?: boolean;
+   789→   789→  pattern: StonePattern;
+   790→   790→}) {
+   791→   791→  const gid = `bg-${uid}-${id}`;
+   792→   792→  const cid = `pc-${uid}-${id}`;
+   793→   793→  return (
+   794→   794→    <g
+   795→   795→      onClick={onClick}
+   796→   796→      style={{ cursor: onClick ? "pointer" : "default" }}
+   797→   797→      data-testid={`bead-${id}`}
+   798→   798→    >
+   799→   799→      <defs>
+   800→   800→        <radialGradient id={gid} cx="35%" cy="30%" r="78%">
+   801→   801→          <stop offset="0%" stopColor={shade(color, 18)} />
+   802→   802→          <stop offset="52%" stopColor={color} />
+   803→   803→          <stop offset="100%" stopColor={color2} />
+   804→   804→        </radialGradient>
+   805→   805→        <clipPath id={cid}>
+   806→   806→          <circle cx={cx} cy={cy} r={r} />
+   807→   807→        </clipPath>
+   808→   808→      </defs>
+   809→   809→      {/* drop shadow */}
+   810→   810→      <ellipse cx={cx + r * 0.08} cy={cy + r * 0.98} rx={r * 0.85} ry={r * 0.22} fill="#3d2f1f" opacity="0.14" />
+   811→   811→      <circle cx={cx} cy={cy} r={r} fill={`url(#${gid})`} />
+   812→   812→      <PatternArt pattern={pattern} cx={cx} cy={cy} r={r} color={color} color2={color2} clipId={cid} />
+   813→   813→      {highlight && pattern !== "matte" && (
+   814→   814→        <ellipse
+   815→   815→          cx={cx - r * 0.32}
+   816→   816→          cy={cy - r * 0.38}
+   817→   817→          rx={r * 0.3}
+   818→   818→          ry={r * 0.18}
+   819→   819→          fill="white"
+   820→   820→          opacity="0.5"
+   821→   821→          transform={`rotate(-25 ${cx - r * 0.32} ${cy - r * 0.38})`}
+   822→   822→        />
+   823→   823→      )}
+   824→   824→      {highlight && (
+   825→   825→        <ellipse cx={cx + r * 0.42} cy={cy + r * 0.45} rx={r * 0.14} ry={r * 0.08} fill="white" opacity="0.25" />
+   826→   826→      )}
+   827→   827→      <circle cx={cx} cy={cy} r={r} fill="black" opacity="0.07" />
+   828→   828→      {selected && (
+   829→   829→        <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#c8a25e" strokeWidth="1.5" strokeDasharray="3 3" />
+   830→   830→      )}
+   831→   831→    </g>
+   832→   832→  );
+   833→   833→}
+   834→   834→
+   835→   835→/** standalone realistic bead preview (library cards, lists) */
+   836→   836→export const BeadPreview = memo(function BeadPreview({
+   837→   837→  id,
+   838→   838→  name,
+   839→   839→  color,
+   840→   840→  color2,
+   841→   841→  size = 44,
+   842→   842→}: {
+   843→   843→  id: string;
+   844→   844→  name: string;
+   845→   845→  color: string;
+   846→   846→  color2: string;
+   847→   847→  size?: number;
+   848→   848→}) {
+   849→   849→  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+   850→   850→  return (
+   851→   851→    <svg viewBox="0 0 60 60" width={size} height={size} aria-hidden className="drop-shadow-sm">
+   852→   852→      <BeadSphere
+   853→   853→        id={id}
+   854→   854→        uid={uid}
+   855→   855→        cx={30}
+   856→   856→        cy={28}
+   857→   857→        r={21}
+   858→   858→        color={color}
+   859→   859→        color2={color2}
+   860→   860→        pattern={patternOf(name)}
+   861→   861→      />
+   862→   862→    </svg>
+   863→   863→  );
+   864→   864→});
+   865→   865→
+   866→   866→/* ---------- metal clasp ---------- */
+   867→   867→
+   868→   868→function Clasp({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+   869→   869→  return (
+   870→   870→    <g transform={`translate(${x} ${y}) scale(${s})`} data-testid="clasp">
+   871→   871→      <circle cx={-7} cy={6} r={4.6} fill="none" stroke="#b8904a" strokeWidth="2.4" />
+   872→   872→      <circle cx={7} cy={6} r={4.6} fill="none" stroke="#b8904a" strokeWidth="2.4" />
+   873→   873→      <path d="M -7 1.5 Q 0 -7 7 1.5" fill="none" stroke="#c9a35e" strokeWidth="2.6" strokeLinecap="round" />
+   874→   874→      <circle cx={0} cy={-2.5} r={2.1} fill="#dcb96f" />
+   875→   875→    </g>
+   876→   876→  );
+   877→   877→}
+   878→   878→
+   879→   879→/* ---------- bracelet ---------- */
+   880→   880→
+   881→   881→function BraceletSvg({
+   882→   882→  config,
+   883→   883→  width,
+   884→   884→  interactive,
+   885→   885→  onBeadClick,
+   886→   886→  selectedIndex,
+   887→   887→  className,
+   888→   888→}: {
+   889→   889→  config: DesignConfig;
+   890→   890→  width: number;
+   891→   891→  interactive?: boolean;
+   892→   892→  onBeadClick?: (index: number) => void;
+   893→   893→  selectedIndex?: number | null;
+   894→   894→  className?: string;
+   895→   895→}) {
+   896→   896→  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+   897→   897→  const beads = config.beads ?? [];
+   898→   898→  const view = 320;
+   899→   899→  const center = view / 2;
+   900→   900→  const unit = 10; // px per mm at this scale
+   901→   901→  const rOf = (size: number) => (size / 2) * unit * 0.92;
+   902→   902→  const main = beads.length > 0 ? beads : [];
+   903→   903→  const maxR = Math.max(...main.map((b) => rOf(b.size)), rOf(8));
+   904→   904→  const n = Math.max(main.length, 1);
+   905→   905→  // circle radius so beads are tangent
+   906→   906→  const theta = Math.PI / n;
+   907→   907→  const R = n >= 3 ? maxR / Math.sin(theta) + 2 : maxR * 2.2;
+   908→   908→  const clampR = Math.min(R, 110);
+   909→   909→  const scale = clampR > 110 ? 110 / R : 1;
+   910→   910→  const rr = (b: Bead) => rOf(b.size) * scale;
+   911→   911→  const leather = config.style === "leather";
+   912→   912→
+   913→   913→  return (
+   914→   914→    <svg viewBox={`0 0 ${view} ${view}`} width={width} height={width} className={className}>
+   915→   915→      {/* thread */}
+   916→   916→      <circle
+   917→   917→        cx={center}
+   918→   918→        cy={center}
+   919→   919→        r={Math.round(clampR * 100) / 100}
+   920→   920→        fill="none"
+   921→   921→        stroke={config.thread}
+   922→   922→        strokeWidth={leather ? 4.5 : 2.5}
+   923→   923→        opacity={0.9}
+   924→   924→      />
+   925→   925→      {config.style === "double" && (
+   926→   926→        <circle
+   927→   927→          cx={center}
+   928→   928→          cy={center}
+   929→   929→          r={Math.round((clampR - maxR * scale - 5) * 100) / 100}
+   930→   930→          fill="none"
+   931→   931→          stroke={config.thread}
+   932→   932→          strokeWidth={2}
+   933→   933→          opacity={0.55}
+   934→   934→          strokeDasharray="6 5"
+   935→   935→        />
+   936→   936→      )}
+   937→   937→      {main.map((b, i) => {
+   938→   938→        const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+   939→   939→        const bx = Math.round((center + clampR * Math.cos(angle)) * 100) / 100;
+   940→   940→        const by = Math.round((center + clampR * Math.sin(angle)) * 100) / 100;
+   941→   941→        return (
+   942→   942→          <BeadSphere
+   943→   943→            key={b.id}
+   944→   944→            id={b.id}
+   945→   945→            uid={uid}
+   946→   946→            cx={bx}
+   947→   947→            cy={by}
+   948→   948→            r={Math.round(rr(b) * 100) / 100}
+   949→   949→            color={b.color}
+   950→   950→            color2={b.color2}
+   951→   951→            pattern={patternOf(b.name)}
+   952→   952→            onClick={interactive && onBeadClick ? () => onBeadClick(i) : undefined}
+   953→   953→            selected={selectedIndex === i}
+   954→   954→          />
+   955→   955→        );
+   956→   956→      })}
+   957→   957→      {/* clasp at bottom */}
+   958→   958→      {main.length > 0 && (
+   959→   959→        <g transform={`translate(${center} ${center + clampR}) scale(${scale > 0.95 ? 1 : scale})`}>
+   960→   960→          <Clasp x={0} y={rr(main[0]) * 0.1} s={leather ? 1.15 : 0.9} />
+   961→   961→        </g>
+   962→   962→      )}
+   963→   963→    </svg>
+   964→   964→  );
+   965→   965→}
+   966→   966→
+   967→   967→/* ---------- necklace ---------- */
+   968→   968→
+   969→   969→function NecklaceSvg({
+   970→   970→  config,
+   971→   971→  width,
+   972→   972→  interactive,
+   973→   973→  onBeadClick,
+   974→   974→  selectedIndex,
+   975→   975→  className,
+   976→   976→}: {
+   977→   977→  config: DesignConfig;
+   978→   978→  width: number;
+   979→   979→  interactive?: boolean;
+   980→   980→  onBeadClick?: (index: number) => void;
+   981→   981→  selectedIndex?: number | null;
+   982→   982→  className?: string;
+   983→   983→}) {
+   984→   984→  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+   985→   985→  const beads = config.beads ?? [];
+   986→   986→  const view = 320;
+   987→   987→  const unit = 10;
+   988→   988→  const rOf = (size: number) => (size / 2) * unit * 0.92;
+   989→   989→  const n = Math.max(beads.length, 1);
+   990→   990→  const maxR = Math.max(...beads.map((b) => rOf(b.size)), rOf(8));
+   991→   991→  const theta = Math.PI / n;
+   992→   992→  let R = n >= 3 ? maxR / Math.sin(theta) : maxR * 2.2;
+   993→   993→  const maxAllowed = 108;
+   994→   994→  if (R > maxAllowed) R = maxAllowed;
+   995→   995→  const scale = n >= 3 ? maxR / (Math.sin(theta) * R) : 0.5;
+   996→   996→  // arc: full circle minus gap at bottom
+   997→   997→  const gap = 1.05; // radians gap at bottom
+   998→   998→  const start = Math.PI / 2 + gap / 2;
+   999→   999→  const sweep = Math.PI * 2 - gap;
+  1000→  1000→  const center = view / 2 - 10;
+  1001→  1001→  const rr2 = (v: number) => Math.round(v * 100) / 100;
+  1002→  1002→  return (
+  1003→  1003→    <svg viewBox={`0 0 ${view} ${view}`} width={width} height={width} className={className}>
+  1004→  1004→      <circle cx={center} cy={center} r={rr2(R)} fill="none" stroke={config.thread} strokeWidth={2.5} opacity={0.9} strokeDasharray="140 360" strokeDashoffset="120" strokeLinecap="round" />
+  1005→  1005→      {beads.map((b, i) => {
+  1006→  1006→        const angle = start + (i / Math.max(n - 1, 1)) * sweep;
+  1007→  1007→        const bx = rr2(center + R * Math.cos(angle));
+  1008→  1008→        const by = rr2(center + R * Math.sin(angle));
+  1009→  1009→        return (
+  1010→  1010→          <BeadSphere
+  1011→  1011→            key={b.id}
+  1012→  1012→            id={b.id}
+  1013→  1013→            uid={uid}
+  1014→  1014→            cx={bx}
+  1015→  1015→            cy={by}
+  1016→  1016→            r={rr2(rOf(b.size) * scale)}
+  1017→  1017→            color={b.color}
+  1018→  1018→            color2={b.color2}
+  1019→  1019→            pattern={patternOf(b.name)}
+  1020→  1020→            onClick={interactive && onBeadClick ? () => onBeadClick(i) : undefined}
+  1021→  1021→            selected={selectedIndex === i}
+  1022→  1022→          />
+  1023→  1023→        );
+  1024→  1024→      })}
+  1025→  1025→      {/* clasp */}
+  1026→  1026→      <circle cx={center} cy={center + R} r={6} fill="none" stroke="#b8904a" strokeWidth={2.5} />
+  1027→  1027→    </svg>
+  1028→  1028→  );
+  1029→  1029→}
+  1030→  1030→
+  1031→  1031→/* ---------- rosary ---------- */
+  1032→  1032→
+  1033→  1033→function RosarySvg({
+  1034→  1034→  config,
+  1035→  1035→  width,
+  1036→  1036→  interactive,
+  1037→  1037→  onBeadClick,
+  1038→  1038→  selectedIndex,
+  1039→  1039→  className,
+  1040→  1040→}: {
+  1041→  1041→  config: DesignConfig;
+  1042→  1042→  width: number;
+  1043→  1043→  interactive?: boolean;
+  1044→  1044→  onBeadClick?: (index: number) => void;
+  1045→  1045→  selectedIndex?: number | null;
+  1046→  1046→  className?: string;
+  1047→  1047→}) {
+  1048→  1048→  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  1049→  1049→  const beads = config.beads ?? [];
+  1050→  1050→  const view = 320;
+  1051→  1051→  const unit = 9;
+  1052→  1052→  const rOf = (size: number) => (size / 2) * unit * 0.9;
+  1053→  1053→  const n = Math.max(beads.length, 1);
+  1054→  1054→  const maxR = Math.max(...beads.map((b) => rOf(b.size)), rOf(8));
+  1055→  1055→  const theta = Math.PI / n;
+  1056→  1056→  let R = n >= 3 ? maxR / Math.sin(theta) : maxR * 2.2;
+  1057→  1057→  const maxAllowed = 86;
+  1058→  1058→  if (R > maxAllowed) R = maxAllowed;
+  1059→  1059→  const scale = n >= 3 ? maxR / (Math.sin(theta) * R) : 0.5;
+  1060→  1060→  const center = view / 2 - 14;
+  1061→  1061→  // tail
+  1062→  1062→  const tailTop = center + R;
+  1063→  1063→  const rr2 = (v: number) => Math.round(v * 100) / 100;
+  1064→  1064→  return (
+  1065→  1065→    <svg viewBox={`0 0 ${view} ${view}`} width={width} height={width} className={className}>
+  1066→  1066→      <circle cx={center} cy={center} r={rr2(R)} fill="none" stroke={config.thread} strokeWidth={2.2} opacity={0.9} />
+  1067→  1067→      {beads.map((b, i) => {
+  1068→  1068→        const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+  1069→  1069→        const bx = rr2(center + R * Math.cos(angle));
+  1070→  1070→        const by = rr2(center + R * Math.sin(angle));
+  1071→  1071→        return (
+  1072→  1072→          <BeadSphere
+  1073→  1073→            key={b.id}
+  1074→  1074→            id={b.id}
+  1075→  1075→            uid={uid}
+  1076→  1076→            cx={bx}
+  1077→  1077→            cy={by}
+  1078→  1078→            r={rr2(rOf(b.size) * scale)}
+  1079→  1079→            color={b.color}
+  1080→  1080→            color2={b.color2}
+  1081→  1081→            pattern={patternOf(b.name)}
+  1082→  1082→            onClick={interactive && onBeadClick ? () => onBeadClick(i) : undefined}
+  1083→  1083→            selected={selectedIndex === i}
+  1084→  1084→          />
+  1085→  1085→        );
+  1086→  1086→      })}
+  1087→  1087→      {/* imam bead + tassel */}
+  1088→  1088→      <BeadSphere id="imam" uid={uid} cx={center} cy={tailTop + 12} r={7} color={beads[0]?.color ?? "#4a6741"} color2={beads[0]?.color2 ?? "#2d4426"} pattern={patternOf(beads[0]?.name ?? "")} highlight={false} />
+  1089→  1089→      <path d={`M ${center} ${tailTop + 19} L ${center} ${tailTop + 40}`} stroke={config.thread} strokeWidth={3} strokeLinecap="round" />
+  1090→  1090→      <g transform={`translate(${center} ${tailTop + 40})`}>
+  1091→  1091→        {[-6, -3, 0, 3, 6].map((dx, i) => (
+  1092→  1092→          <path key={i} d={`M 0 0 L ${dx} ${16 - Math.abs(dx)}`} stroke={config.thread} strokeWidth={2.4} strokeLinecap="round" />
+  1093→  1093→        ))}
+  1094→  1094→        <circle cx={0} cy={2} r={4} fill="#b8904a" />
+  1095→  1095→      </g>
+  1096→  1096→    </svg>
+  1097→  1097→  );
+  1098→  1098→}
+  1099→  1099→
+  1100→  1100→export const BraceletRenderer = memo(function BraceletRenderer({
+  1101→  1101→  config,
+  1102→  1102→  width = 320,
+  1103→  1103→  className,
+  1104→  1104→  interactive,
+  1105→  1105→  onBeadClick,
+  1106→  1106→  selectedIndex,
+  1107→  1107→}: {
+  1108→  1108→  config: DesignConfig | null;
+  1109→  1109→  width?: number;
+  1110→  1110→  className?: string;
+  1111→  1111→  interactive?: boolean;
+  1112→  1112→  onBeadClick?: (index: number) => void;
+  1113→  1113→  selectedIndex?: number | null;
+  1114→  1114→}) {
+  1115→  1115→  if (!config || !config.beads?.length) {
+  1116→  1116→    return (
+  1117→  1117→      <svg viewBox="0 0 320 320" width={width} height={width} className={className}>
+  1118→  1118→        <circle cx="160" cy="160" r="92" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth={2.5} strokeDasharray="7 7" />
+  1119→  1119→        <g transform="translate(160 252)">
+  1120→  1120→          <Clasp x={0} y={0} s={1} />
+  1121→  1121→        </g>
+  1122→  1122→        <circle cx="160" cy="160" r="10" fill="currentColor" opacity="0.12" />
+  1123→  1123→      </svg>
+  1124→  1124→    );
+  1125→  1125→  }
+  1126→  1126→  if (config.type === "necklace") {
+  1127→  1127→    return (
+  1128→  1128→      <NecklaceSvg
+  1129→  1129→        config={config}
+  1130→  1130→        width={width}
+  1131→  1131→        className={className}
+  1132→  1132→        interactive={interactive}
+  1133→  1133→        onBeadClick={onBeadClick}
+  1134→  1134→        selectedIndex={selectedIndex}
+  1135→  1135→      />
+  1136→  1136→    );
+  1137→  1137→  }
+  1138→  1138→  if (config.type === "rosary") {
+  1139→  1139→    return (
+  1140→  1140→      <RosarySvg
+  1141→  1141→        config={config}
+  1142→  1142→        width={width}
+  1143→  1143→        className={className}
+  1144→  1144→        interactive={interactive}
+  1145→  1145→        onBeadClick={onBeadClick}
+  1146→  1146→        selectedIndex={selectedIndex}
+  1147→  1147→      />
+  1148→  1148→    );
+  1149→  1149→  }
+  1150→  1150→  return (
+  1151→  1151→    <BraceletSvg
+  1152→  1152→      config={config}
+  1153→  1153→      width={width}
+  1154→  1154→      className={className}
+  1155→  1155→      interactive={interactive}
+  1156→  1156→      onBeadClick={onBeadClick}
+  1157→  1157→      selectedIndex={selectedIndex}
+  1158→  1158→    />
+  1159→  1159→  );
+  1160→  1160→});
+  1161→  1161→
