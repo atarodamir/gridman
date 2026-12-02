@@ -237,6 +237,13 @@
   background-size: 22px 22px;
 }
 
+/* dotted paper grid (birthstone section, like reference) */
+.dot-grid {
+  background-color: var(--background);
+  background-image: radial-gradient(rgba(14, 63, 55, 0.07) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
 @keyframes float-slow {
   0%,
   100% {
@@ -257,6 +264,37 @@
 }
 .animate-spin-slower {
   animation: spin-slower 60s linear infinite;
+}
+
+/* hero stone wheel: orbit + counter-rotate so beads stay upright */
+@keyframes orbit-wheel {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-orbit-wheel {
+  animation: orbit-wheel 100s linear infinite;
+}
+.animate-orbit-wheel-rev {
+  animation: orbit-wheel 100s linear infinite reverse;
+}
+.orbit-hover:hover .animate-orbit-wheel,
+.orbit-hover:hover .animate-orbit-wheel-rev,
+.orbit-hover:hover .animate-float-bead {
+  animation-play-state: paused;
+}
+
+@keyframes float-bead {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+.animate-float-bead {
+  animation: float-bead 5s ease-in-out infinite;
 }
 
 @keyframes shimmer {

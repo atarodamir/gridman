@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Gem, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { BeadPreview } from "@/components/shared/bracelet-renderer";
 import { faNum } from "@/lib/format";
 
 export type BirthMonthLite = {
@@ -18,21 +19,60 @@ export type BirthMonthLite = {
   stones: { slug: string; name: string; color: string; color2: string; chakra?: string | null }[];
 };
 
-const ZODIAC_COLORS = ["#7c3aed", "#e11d48", "#ea580c", "#ca8a04", "#16a34a", "#0d9488", "#0284c7", "#6366f1", "#9333ea", "#dc2626", "#059669", "#f59e0b"];
+const ZODIAC_NAMES = ["حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت"];
 
-function ZodiacWheel({ active }: { active: number }) {
+const ZODIAC_GLYPH: Record<string, string> = {
+  حمل: "♈",
+  ثور: "♉",
+  جوزا: "♊",
+  سرطان: "♋",
+  اسد: "♌",
+  سنبله: "♍",
+  میزان: "♎",
+  عقرب: "♏",
+  قوس: "♐",
+  جدی: "♑",
+  دلو: "♒",
+  حوت: "♓",
+};
+
+const ZODIAC_DATES: Record<string, string> = {
+  حمل: "۱ فروردین تا ۳۱ فروردین",
+  ثور: "۱ اردیبهشت تا ۳۱ اردیبهشت",
+  جوزا: "۱ خرداد تا ۳۱ خرداد",
+  سرطان: "۱ تیر تا ۳۱ تیر",
+  اسد: "۱ مرداد تا ۳۱ مرداد",
+  سنبله: "۱ شهریور تا ۳۱ شهریور",
+  میزان: "۱ مهر تا ۳۰ مهر",
+  عقرب: "۱ آبان تا ۳۰ آبان",
+  قوس: "۱ آذر تا ۳۰ آذر",
+  جدی: "۱ دی تا ۲۹ دی",
+  دلو: "۱ بهمن تا ۲۹ بهمن",
+  حوت: "۱ اسفند تا ۲۹ اسفند",
+};
+
+function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) => void }) {
   const months = 12;
   const cx = 150;
   const cy = 150;
   const rOuter = 148;
-  const rInner = 100;
+  const rInner = 97;
   const seg = (Math.PI * 2) / months;
-  const gap = 0.035;
+  const gap = 0.022;
   const r2 = (v: number) => Number(v.toFixed(2));
+  const glyph = ZODIAC_GLYPH[ZODIAC_NAMES[active]] ?? "✦";
 
   return (
-    <svg viewBox="0 0 300 300" className="h-auto w-full max-w-[340px]">
-      <circle cx={cx} cy={cy} r={rOuter + 2} fill="none" stroke="rgba(200,162,94,0.35)" strokeWidth="1.5" />
+    <svg viewBox="0 0 300 300" className="h-auto w-full max-w-[380px]" role="img" aria-label="چرخ ماه‌های تولد">
+      <defs>
+        <linearGradient id="goldArc" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#e0c285" />
+          <stop offset="100%" stopColor="#b8904a" />
+        </linearGradient>
+      </defs>
+      <circle cx={cx} cy={cy} r={rOuter + 2} fill="#ffffff" stroke="rgba(200,162,94,0.45)" strokeWidth="1.5" />
+      <circle cx={cx} cy={cy} r={rOuter - 4} fill="none" stroke="rgba(200,162,94,0.25)" strokeWidth="1" />
+
       {Array.from({ length: months }).map((_, i) => {
         const isActive = i === active;
         const a0 = i * seg - Math.PI / 2 + gap;
@@ -49,95 +89,130 @@ function ZodiacWheel({ active }: { active: number }) {
         const lx = r2(cx + ((rOuter + rInner) / 2) * Math.cos(mid));
         const ly = r2(cy + ((rOuter + rInner) / 2) * Math.sin(mid));
         return (
-          <g key={i}>
+          <g key={i} onClick={() => onPick(i)} style={{ cursor: "pointer" }} className="outline-none">
             <path
               d={`M ${x0} ${y0} A ${rOuter} ${rOuter} 0 0 1 ${x1} ${y1} L ${x2} ${y2} A ${rInner} ${rInner} 0 0 0 ${x3} ${y3} Z`}
-              fill={isActive ? ZODIAC_COLORS[i] : "rgba(255,255,255,0.06)"}
-              stroke="rgba(200,162,94,0.4)"
-              strokeWidth="1"
-              style={{ transition: "fill 0.3s ease" }}
+              fill={isActive ? "url(#goldArc)" : "#ffffff"}
+              stroke={isActive ? "rgba(184,144,74,0.8)" : "rgba(221,214,196,0.9)"}
+              strokeWidth={isActive ? 1.5 : 1}
+              style={{ transition: "fill 0.35s ease" }}
             />
             <text
               x={lx}
-              y={ly}
+              y={ly + 1}
               textAnchor="middle"
               dominantBaseline="middle"
-              fontSize={isActive ? "13" : "11"}
-              fontWeight={isActive ? 800 : 600}
-              fill={isActive ? "#fff" : "rgba(247,244,238,0.75)"}
-              style={{ transition: "all 0.3s ease" }}
+              fontSize={isActive ? 15 : 12.5}
+              fontWeight={isActive ? 900 : 600}
+              fill={isActive ? "#ffffff" : "#3f5148"}
+              style={{ transition: "all 0.3s ease", userSelect: "none" }}
             >
-              {faNum(i + 1)}
+              {ZODIAC_NAMES[i]}
             </text>
           </g>
         );
       })}
-      <circle cx={cx} cy={cy} r={rInner - 8} fill="#0b332d" stroke="rgba(200,162,94,0.3)" strokeWidth="1" />
-      {/* gem in center */}
-      <g transform={`translate(${cx} ${cy})`} opacity="0.9">
-        <path
-          d="M -26 -10 L -13 -26 L 13 -26 L 26 -10 L 0 30 Z"
-          fill="url(#zodiacGem)"
-          stroke="#e5c98a"
-          strokeWidth="1.4"
-        />
-        <path d="M -26 -10 L 26 -10 M -13 -26 L -6 -10 L 0 30 M 13 -26 L 6 -10 L 0 30 M -6 -10 L 6 -10" stroke="rgba(11,51,45,0.35)" strokeWidth="1" fill="none" />
-        <defs>
-          <linearGradient id="zodiacGem" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={ZODIAC_COLORS[active]} />
-            <stop offset="100%" stopColor={ZODIAC_COLORS[(active + 6) % 12]} />
-          </linearGradient>
-        </defs>
-      </g>
+
+      {/* center disc */}
+      <circle cx={cx} cy={cy} r={rInner - 10} fill="#0e3f37" stroke="rgba(200,162,94,0.4)" strokeWidth="1.2" />
+      <circle cx={cx} cy={cy} r={rInner - 22} fill="none" stroke="rgba(200,162,94,0.35)" strokeWidth="1" strokeDasharray="3 4" />
+
+      {/* zodiac glyph */}
+      <AnimatePresence mode="wait">
+        <motion.text
+          key={glyph}
+          x={cx}
+          y={cy + 6}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize="64"
+          fontWeight="700"
+          fill={GOLD}
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.6 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          style={{ fontFamily: "'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif" }}
+        >
+          {glyph}
+        </motion.text>
+      </AnimatePresence>
+
+      {/* tiny stars */}
+      {[
+        [cx - 40, cy - 34, 0.7],
+        [cx + 42, cy - 26, 0.55],
+        [cx + 30, cy + 42, 0.6],
+        [cx - 34, cy + 38, 0.5],
+      ].map(([sx, sy, so], i) => (
+        <circle key={i} cx={sx} cy={sy} r={1.6} fill={GOLD} opacity={so} />
+      ))}
     </svg>
   );
 }
 
+const GOLD = "#c8a25e";
+
 export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
   const [active, setActive] = useState(8); // آذر
+  const [paused, setPaused] = useState(false);
   const m = months[active];
-  const traits: string[] = m?.traits ? JSON.parse(m.traits) : [];
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!pausedRef.current && document.visibilityState === "visible") {
+        setActive((a) => (a + 1) % 12);
+      }
+    }, 6000);
+    return () => clearInterval(t);
+  }, []);
+
+  let traits: string[] = [];
+  try {
+    traits = m?.traits ? (JSON.parse(m.traits) as string[]) : [];
+  } catch {
+    traits = [];
+  }
 
   return (
-    <section className="relative overflow-hidden emerald-surface grain">
+    <section
+      className="dot-grid relative overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      aria-label="سنگ ماه تولد"
+    >
       <div className="mx-auto max-w-7xl px-4 py-14 lg:px-6 lg:py-20">
-        <div className="mb-8 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-4 py-1.5 text-xs font-bold text-gold">
-            <Gem className="h-3.5 w-3.5" />
-            سنگ ماه تولد
-          </span>
-          <h2 className="mt-4 text-2xl font-black text-cream sm:text-3xl">سنگ ستاره‌ات را پیدا کن</h2>
-          <p className="mt-2 text-sm text-cream/65">ماه تولدت را انتخاب کن تا سنگ‌ها، خواص و رنگ ستاره‌ات را ببینی.</p>
-        </div>
-
-        <div className="grid items-center gap-8 lg:grid-cols-2">
-          {/* wheel */}
-          <div className="relative order-2 mx-auto w-full max-w-[340px] lg:order-1">
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          {/* wheel — right side in RTL */}
+          <div className="relative mx-auto w-full max-w-[380px]">
             <motion.div
               key={active}
-              initial={{ opacity: 0, rotate: -8, scale: 0.95 }}
+              initial={{ opacity: 0, rotate: -6, scale: 0.97 }}
               animate={{ opacity: 1, rotate: 0, scale: 1 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             >
-              <ZodiacWheel active={active} />
+              <ZodiacWheel active={active} onPick={setActive} />
             </motion.div>
-            <div className="mt-4 flex items-center justify-center gap-3">
+
+            <div className="mt-4 flex items-center justify-center gap-4">
               <button
                 type="button"
                 aria-label="ماه قبلی"
                 onClick={() => setActive((active + 11) % 12)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-cream/20 text-cream transition-colors hover:border-gold hover:text-gold"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all hover:border-gold hover:text-gold"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
-              <div className="flex min-w-24 justify-center">
+              <div className="flex min-w-28 justify-center">
                 <AnimatePresence mode="wait">
                   <motion.span
                     key={m?.title}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
-                    className="text-lg font-black text-cream"
+                    className="text-lg font-black text-foreground"
                   >
                     {m?.title}
                   </motion.span>
@@ -147,15 +222,26 @@ export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
                 type="button"
                 aria-label="ماه بعدی"
                 onClick={() => setActive((active + 1) % 12)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-cream/20 text-cream transition-colors hover:border-gold hover:text-gold"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground transition-all hover:border-gold hover:text-gold"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
             </div>
           </div>
 
-          {/* month details */}
-          <div className="order-1 lg:order-2">
+          {/* details — left side in RTL */}
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold text-[#8a6d3a]">
+              <Sparkles className="h-3.5 w-3.5" />
+              سنگ ماه تولد
+            </span>
+            <h2 className="mt-4 text-3xl font-black leading-snug text-foreground sm:text-4xl">
+              سنگ ستاره‌ات را پیدا کن
+            </h2>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">
+              ماه تولدت را انتخاب کن تا سنگ‌ها، خواص و ستاره‌ات را ببینی؛ هر ماه، سنگ‌های مخصوص خودش را دارد.
+            </p>
+
             <AnimatePresence mode="wait">
               <motion.div
                 key={m?.slug}
@@ -163,55 +249,66 @@ export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -24 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="rounded-3xl border border-cream/12 bg-emerald-deep/60 p-6 backdrop-blur sm:p-8"
+                className="mt-5"
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-2xl font-black text-gold">{m?.title}</h3>
-                  <div className="flex items-center gap-2 text-[12px] font-bold">
-                    <span className="rounded-full border border-cream/20 px-3 py-1.5 text-cream/80">برج {m?.zodiac}</span>
-                    <span className="rounded-full border border-cream/20 px-3 py-1.5 text-cream/80">عنصر {m?.element}</span>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded-full bg-primary px-4 py-1.5 text-[13px] font-extrabold text-primary-foreground">
+                    {m?.title}
+                  </span>
+                  <span className="rounded-full border border-border bg-card px-4 py-1.5 text-[12px] font-bold text-foreground/80">
+                    برج {m?.zodiac} {ZODIAC_GLYPH[m?.zodiac ?? ""] ?? ""}
+                  </span>
+                  <span className="rounded-full border border-border bg-card px-4 py-1.5 text-[12px] font-bold text-foreground/80">
+                    عنصر {m?.element}
+                  </span>
+                  <span className="text-[12px] font-semibold text-muted-foreground">
+                    {ZODIAC_DATES[m?.zodiac ?? ""] ?? ""}
+                  </span>
                 </div>
-                <p className="mt-4 min-h-16 text-sm leading-7 text-cream/75">{m?.description}</p>
 
-                <div className="mt-5 flex flex-wrap gap-2">
+                <p className="mt-4 min-h-14 text-sm leading-7 text-foreground/75">{m?.description}</p>
+
+                <div className="mt-3 flex flex-wrap gap-2">
                   {traits.map((t) => (
-                    <span key={t} className="rounded-full border border-gold/30 bg-gold/10 px-3.5 py-1.5 text-[12px] font-bold text-gold">
+                    <span key={t} className="rounded-full border border-gold/40 bg-gold/10 px-3.5 py-1.5 text-[12px] font-bold text-[#8a6d3a]">
                       {t}
                     </span>
                   ))}
                 </div>
 
-                <div className="mt-6 flex flex-wrap items-stretch gap-3">
+                <div className="mt-6 flex flex-wrap items-center gap-3">
                   {m?.stones.map((s) => (
                     <Link
                       key={s.slug}
                       href={`/products?stone=${s.slug}`}
-                      className="group flex items-center gap-3 rounded-2xl border border-cream/15 bg-cream/5 p-3 pl-5 transition-all hover:border-gold/50"
+                      className="group flex flex-col items-center gap-1.5"
+                      title={s.name}
                     >
-                      <span
-                        className="h-11 w-11 rounded-full shadow-inner"
-                        style={{ background: `radial-gradient(circle at 35% 30%, ${s.color}, ${s.color2})` }}
-                      />
-                      <span className="flex flex-col">
-                        <span className="text-sm font-extrabold text-cream">{s.name}</span>
-                        <span className="text-[11px] text-cream/55">{s.chakra}</span>
+                      <span className="rounded-full p-0.5 ring-1 ring-border transition-all group-hover:ring-2 group-hover:ring-gold">
+                        <BeadPreview id={s.slug} name={s.name} color={s.color} color2={s.color2} size={52} />
                       </span>
+                      <span className="text-[11px] font-bold text-foreground/75 transition-colors group-hover:text-primary">{s.name}</span>
                     </Link>
                   ))}
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Link
                     href={`/birth-month/${m?.slug}`}
-                    className="group ml-auto flex items-center gap-2 self-center rounded-full bg-gold px-5 py-3 text-[13px] font-extrabold text-gold-foreground shadow-lg transition-all hover:gap-3"
+                    className="group flex items-center gap-2 rounded-full bg-primary px-6 py-3.5 text-[13px] font-extrabold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:gap-3 hover:shadow-xl"
                   >
-                    <Sparkles className="h-4 w-4" />
-                    سنگ‌های {m?.title}
+                    سنگ‌های متولدین {m?.title}
+                    <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
                   </Link>
+                  <span className="text-[12px] font-bold text-muted-foreground">
+                    {faNum(m?.stones.length ?? 0)} سنگ مرتبط
+                  </span>
                 </div>
               </motion.div>
             </AnimatePresence>
 
-            {/* month buttons */}
-            <div className="mt-5 flex flex-wrap justify-center gap-2 lg:justify-start">
+            {/* quick month pills */}
+            <div className="mt-7 flex flex-wrap gap-2">
               {months.map((mo, i) => (
                 <button
                   key={mo.slug}
@@ -219,8 +316,8 @@ export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
                   onClick={() => setActive(i)}
                   className={`rounded-full border px-3.5 py-2 text-[12px] font-bold transition-all ${
                     i === active
-                      ? "border-gold bg-gold text-gold-foreground shadow-lg"
-                      : "border-cream/20 text-cream/75 hover:border-gold/60 hover:text-gold"
+                      ? "border-gold bg-gold text-gold-foreground shadow-md shadow-gold/30"
+                      : "border-border bg-card text-foreground/70 hover:border-gold/60 hover:text-gold"
                   }`}
                 >
                   {mo.title}

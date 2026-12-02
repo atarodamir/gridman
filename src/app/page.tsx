@@ -14,7 +14,7 @@ import { RingSizer } from "@/components/home/ring-sizer";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [quickCats, rollers, rings, samples, newArrivals, birthMonths, properties, articles, faqs, moreRings] =
+  const [quickCats, rollers, rings, samples, newArrivals, birthMonths, properties, articles, faqs, heroStones] =
     await Promise.all([
       db.category.findMany({ where: { isQuick: true }, orderBy: { order: "asc" } }),
       db.product.findMany({
@@ -47,19 +47,15 @@ export default async function HomePage() {
       db.property.findMany({ orderBy: { title: "asc" } }),
       db.article.findMany({ orderBy: { createdAt: "asc" }, take: 4 }),
       db.faq.findMany({ orderBy: { order: "asc" } }),
-      db.product.findMany({
-        where: { isSample: false, category: { slug: "ring-stone" } },
-        orderBy: { soldCount: "asc" },
-        take: 4,
-        include: { stone: { select: { name: true } } },
+      db.stone.findMany({
+        orderBy: { name: "asc" },
+        select: { slug: true, name: true, color: true, color2: true },
       }),
     ]);
 
-  void moreRings;
-
   return (
     <>
-      <Hero />
+      <Hero stones={heroStones} />
       <FeaturesStrip />
       <QuickCategories categories={quickCats} />
       <ProductRail

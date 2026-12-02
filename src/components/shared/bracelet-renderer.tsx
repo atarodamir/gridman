@@ -143,14 +143,20 @@ function PatternArt({
     return (
       <g clipPath={`url(#${clip})`}>
         {Array.from({ length: 9 }).map((_, i) => {
-          const a = rnd() * Math.PI * 2;
-          const d = rnd() * r * 0.85;
+          // rejection sampling (no trig) => identical floats on server & client
+          let rx = 1;
+          let ry = 1;
+          do {
+            rx = rnd() * 2 - 1;
+            ry = rnd() * 2 - 1;
+          } while (rx * rx + ry * ry > 1);
+          const pr = r * (0.08 + rnd() * 0.1);
           return (
             <circle
               key={i}
-              cx={cx + Math.cos(a) * d}
-              cy={cy + Math.sin(a) * d}
-              r={r * (0.08 + rnd() * 0.1)}
+              cx={cx + rx * r * 0.85}
+              cy={cy + ry * r * 0.85}
+              r={pr}
               fill={i % 2 ? light : dark}
               opacity="0.5"
             />
@@ -201,13 +207,17 @@ function PatternArt({
     return (
       <g clipPath={`url(#${clip})`}>
         {Array.from({ length: 7 }).map((_, i) => {
-          const a = rnd() * Math.PI * 2;
-          const d = rnd() * r * 0.8;
+          let rx = 1;
+          let ry = 1;
+          do {
+            rx = rnd() * 2 - 1;
+            ry = rnd() * 2 - 1;
+          } while (rx * rx + ry * ry > 1);
           return (
             <circle
               key={i}
-              cx={cx + Math.cos(a) * d}
-              cy={cy + Math.sin(a) * d}
+              cx={cx + rx * r * 0.8}
+              cy={cy + ry * r * 0.8}
               r={r * 0.055}
               fill={shade(color, 80)}
               opacity="0.9"
@@ -237,13 +247,17 @@ function PatternArt({
     return (
       <g clipPath={`url(#${clip})`}>
         {Array.from({ length: 6 }).map((_, i) => {
-          const a = rnd() * Math.PI * 2;
-          const d = rnd() * r * 0.75;
+          let rx = 1;
+          let ry = 1;
+          do {
+            rx = rnd() * 2 - 1;
+            ry = rnd() * 2 - 1;
+          } while (rx * rx + ry * ry > 1);
           return (
             <circle
               key={i}
-              cx={cx + Math.cos(a) * d}
-              cy={cy + Math.sin(a) * d}
+              cx={cx + rx * r * 0.75}
+              cy={cy + ry * r * 0.75}
               r={r * 0.07}
               fill={shade(color, 46)}
               opacity="0.55"
