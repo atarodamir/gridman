@@ -42,6 +42,21 @@
   --color-emerald-deep: var(--emerald-deep);
   --color-cream: var(--cream);
   --color-cream-deep: var(--cream-deep);
+  /* پالت زیورآلات‌ساز — مطابق سایت اصلی */
+  --color-brand: #156563;
+  --color-brand-dark: #002724;
+  --color-brand-light: #72a2a1;
+  --color-jade-ground: #eef3ee;
+  --color-jade-felt: #dcebe6;
+  --color-jade-ink: #0c2420;
+  --color-jade-soft: #4a625c;
+  --color-jade-deep: #c7ddd6;
+  --color-mint: #f3f9f8;
+  --color-mint-line: #d4e6e3;
+  --color-mint-deep: #e4f0ee;
+  --color-brass: #a77826;
+  --color-brass-soft: #efe3c8;
+  --color-brass-ink: #1b1305;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
