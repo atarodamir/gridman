@@ -45,7 +45,7 @@ export default function CartPage() {
             <Link href="/products" className="rounded-full bg-primary px-6 py-3 text-[13px] font-extrabold text-primary-foreground">
               مشاهده محصولات
             </Link>
-            <Link href="/bracelet-builder" className="flex items-center gap-2 rounded-full border border-gold/60 bg-gold/10 px-6 py-3 text-[13px] font-extrabold text-[#8a6d3a]">
+            <Link href="/bracelet-builder" className="flex items-center gap-2 rounded-full border border-gold/60 bg-gold/10 px-6 py-3 text-[13px] font-extrabold text-metal-ink">
               <Sparkles className="h-4 w-4" />
               شروع طراحی
             </Link>
@@ -75,7 +75,7 @@ export default function CartPage() {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-1 text-[13.5px] font-extrabold">{item.title}</p>
                     {item.kind === "custom" && (
-                      <span className="mt-1 inline-block rounded-full bg-gold/15 px-2.5 py-0.5 text-[10px] font-extrabold text-[#8a6d3a]">
+                      <span className="mt-1 inline-block rounded-full bg-gold/15 px-2.5 py-0.5 text-[10px] font-extrabold text-metal-ink">
                         طراحی اختصاصی تو
                       </span>
                     )}
@@ -135,7 +135,7 @@ export default function CartPage() {
                 </span>
               </div>
               {shipping > 0 && (
-                <p className="rounded-xl bg-gold/10 px-3 py-2 text-[11px] font-bold leading-5 text-[#8a6d3a]">
+                <p className="rounded-xl bg-gold/10 px-3 py-2 text-[11px] font-bold leading-5 text-metal-ink">
                   تا {formatPriceToman(freeThreshold - total)} دیگر، ارسال رایگان می‌شود!
                 </p>
               )}

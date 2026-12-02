@@ -173,7 +173,7 @@ export default function LoginPage() {
               </Tabs>
             ) : (
               <div className="mt-6 flex flex-col items-center gap-4">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10 text-[#8a6d3a]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10 text-metal-ink">
                   <KeyRound className="h-5 w-5" />
                 </span>
 
@@ -211,7 +211,7 @@ export default function LoginPage() {
                     onClick={() => {
                       toast.info("کد تأیید دوباره ارسال شد", { description: `شماره ${faNum(phone)}` });
                     }}
-                    className="flex items-center gap-1.5 font-bold text-[#8a6d3a] transition-colors hover:text-gold"
+                    className="flex items-center gap-1.5 font-bold text-metal-ink transition-colors hover:text-gold"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     ارسال دوباره کد

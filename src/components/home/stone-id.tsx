@@ -85,19 +85,11 @@ export function FaqSection({ faqs }: { faqs: { id: string; question: string; ans
           </p>
           <div className="mt-6 flex flex-col gap-3">
             <a
-              href="tel:02144636169"
+              href="tel:09394466892"
               dir="ltr"
               className="flex items-center justify-between gap-3 rounded-2xl border border-cream/20 bg-cream/5 px-5 py-3.5 transition-colors hover:border-gold"
             >
-              <span className="font-num text-lg font-extrabold">۰۲۱-۴۴۶۳۶۱۶۹</span>
-              <Phone className="h-5 w-5 text-gold" />
-            </a>
-            <a
-              href="tel:09122281192"
-              dir="ltr"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-cream/20 bg-cream/5 px-5 py-3.5 transition-colors hover:border-gold"
-            >
-              <span className="font-num text-lg font-extrabold">۰۹۱۲-۲۲۸۱۱۹۲</span>
+              <span className="font-num text-lg font-extrabold">۰۹۳۹-۴۴۶۶۸۹۲</span>
               <Phone className="h-5 w-5 text-gold" />
             </a>
             <Link

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useCart, useCompare, useWishlist } from "@/lib/stores";
 import { cnImages, formatPriceToman, MONTH_SLUGS, MONTH_TITLES } from "@/lib/format";
+import { ThemeSwitcher, ThemeSwatchRow } from "@/components/layout/theme";
 import { cn } from "@/lib/utils";
 
 type SearchProduct = { slug: string; title: string; price: number; images: string; stone?: { name?: string } | null };
@@ -247,7 +248,7 @@ export function Header() {
                 href="/bracelet-builder"
                 onClick={closeOverlays}
                 className={cn(
-                  "group relative ml-1 flex items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-l from-gold to-[#e2c68b] px-5 py-2 text-sm font-extrabold text-gold-foreground shadow-md transition-all hover:shadow-lg",
+                  "group relative ml-1 flex items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-l from-gold to-gold-soft px-5 py-2 text-sm font-extrabold text-gold-foreground shadow-md transition-all hover:shadow-lg",
                   isBuilder && "ring-2 ring-gold/60 ring-offset-2 ring-offset-background"
                 )}
               >
@@ -258,6 +259,7 @@ export function Header() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <ThemeSwitcher />
             <button
               type="button"
               aria-label="جستجو"
@@ -491,6 +493,11 @@ export function Header() {
                       {c.title}
                     </Link>
                   ))}
+                </div>
+                <div className="my-2 h-px bg-border" />
+                <p className="px-4 pb-2 text-xs font-bold text-muted-foreground">تم رنگی سایت</p>
+                <div className="px-1">
+                  <ThemeSwatchRow />
                 </div>
                 <div className="my-2 h-px bg-border" />
                 <div className="flex gap-2">

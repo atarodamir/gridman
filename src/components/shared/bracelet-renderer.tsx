@@ -998,7 +998,7 @@ function BeadSphere({
       )}
       <circle cx={cx} cy={cy} r={r} fill="black" opacity="0.07" />
       {selected && (
-        <circle cx={cx} cy={cy} r={r + 2} fill="none" stroke="#c8a25e" strokeWidth="1.5" strokeDasharray="3 3" />
+        <circle cx={cx} cy={cy} r={r + 2} fill="none" style={{ stroke: "var(--gold)" }} strokeWidth="1.5" strokeDasharray="3 3" />
       )}
     </g>
   );

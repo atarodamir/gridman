@@ -16,19 +16,19 @@ const quickLinks = [
 const branches = [
   {
     title: "شعبه تک‌فروشی تهران",
-    address: "بزرگراه ستاری شمال، مجتمع تجاری کوروش، طبقه ۱+، واحد ۱۰",
+    address: "تهران، خیابان ولیعصر، بالاتر از پارک ساعی، برج تجاری آرین، طبقه دوم، واحد ۲۰۴",
   },
   {
     title: "شعبه پخش عمده (بازار بزرگ)",
-    address: "ناصرخسرو، کوچه مروی، پاساژ رضا، طبقه همکف، واحد ۱۳۷",
+    address: "تهران، خیابان جمهوری، نبش خیابان حافظ، پاساژ گلستان، طبقه اول، واحد ۱۲",
   },
   {
     title: "شعبه دوم پخش عمده",
-    address: "ناصرخسرو، کوچه مروی، پاساژ رضا، طبقه اول، واحد ۱۷۳",
+    address: "تهران، خیابان جمهوری، پاساژ گلستان، طبقه دوم، واحد ۲۵",
   },
   {
     title: "دفتر مرکزی",
-    address: "تهران، شهرک اکباتان، خیابان نفیسی",
+    address: "تهران، سعادت‌آباد، بلوار دریا، خیابان صراف‌ها، پلاک ۴۸",
   },
 ];
 
@@ -133,20 +133,12 @@ export function Footer() {
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               <a
-                href="tel:02144636169"
+                href="tel:09394466892"
                 className="flex items-center gap-2 rounded-full border border-cream/20 px-4 py-2 text-[13px] font-bold font-num transition-colors hover:border-gold hover:text-gold"
                 dir="ltr"
               >
                 <Phone className="h-3.5 w-3.5" />
-                ۰۲۱-۴۴۶۳۶۱۶۹
-              </a>
-              <a
-                href="tel:09122281192"
-                className="flex items-center gap-2 rounded-full border border-cream/20 px-4 py-2 text-[13px] font-bold font-num transition-colors hover:border-gold hover:text-gold"
-                dir="ltr"
-              >
-                <Phone className="h-3.5 w-3.5" />
-                ۰۹۱۲-۲۲۸۱۱۹۲
+                ۰۹۳۹-۴۴۶۶۸۹۲
               </a>
             </div>
           </div>

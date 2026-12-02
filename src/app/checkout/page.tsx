@@ -93,7 +93,7 @@ export default function CheckoutPage() {
           <Link href="/products" className="rounded-full bg-primary px-6 py-3 text-[13px] font-extrabold text-primary-foreground">
             ادامه خرید
           </Link>
-          <Link href="/bracelet-builder" className="flex items-center gap-2 rounded-full border border-gold/60 bg-gold/10 px-6 py-3 text-[13px] font-extrabold text-[#8a6d3a]">
+          <Link href="/bracelet-builder" className="flex items-center gap-2 rounded-full border border-gold/60 bg-gold/10 px-6 py-3 text-[13px] font-extrabold text-metal-ink">
             <Sparkles className="h-4 w-4" />
             طراحی بعدی
           </Link>
@@ -175,11 +175,11 @@ export default function CheckoutPage() {
           </div>
 
           <div className="mt-5 rounded-2xl border border-gold/40 bg-gold/10 p-4">
-            <p className="flex items-center gap-2 text-[13px] font-extrabold text-[#8a6d3a]">
+            <p className="flex items-center gap-2 text-[13px] font-extrabold text-metal-ink">
               <BadgeCheck className="h-4 w-4" />
               پرداخت در محل یا کارت‌به‌کارت (حالت نمایشی)
             </p>
-            <p className="mt-1.5 text-[12px] leading-6 text-[#8a6d3a]/80">
+            <p className="mt-1.5 text-[12px] leading-6 text-metal-ink/80">
               در این نسخه نمایشی، پس از ثبت سفارش، هماهنگی پرداخت تلفنی انجام می‌شود.
             </p>
           </div>

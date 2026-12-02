@@ -42,7 +42,7 @@ export function Hero({ stones = [] }: { stones?: HeroStone[] }) {
 
       <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-10 lg:grid-cols-2 lg:gap-6 lg:px-6 lg:pb-24 lg:pt-14">
         {/* ---------- copy (right side in RTL) ---------- */}
-        <div className="relative z-10 order-2 text-center lg:order-1 lg:text-right">
+        <div className="relative z-10 order-2 min-w-0 text-center lg:order-1 lg:text-right">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -62,7 +62,7 @@ export function Hero({ stones = [] }: { stones?: HeroStone[] }) {
             مهره به مهره،
             <br />
             <span className="relative inline-block">
-              <span aria-hidden className="absolute -inset-x-2 inset-y-1.5 -rotate-1 rounded-md bg-[#e3c37e]/70" />
+              <span aria-hidden className="absolute -inset-x-2 inset-y-1.5 -rotate-1 rounded-md bg-gold-soft/70" />
               <span className="relative">مال خودت.</span>
             </span>
           </motion.h1>
@@ -114,7 +114,7 @@ export function Hero({ stones = [] }: { stones?: HeroStone[] }) {
         </div>
 
         {/* ---------- stone wheel (left side in RTL) ---------- */}
-        <div className="order-1 lg:order-2">
+        <div className="order-1 min-w-0 lg:order-2">
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}

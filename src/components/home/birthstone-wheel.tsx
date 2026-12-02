@@ -66,12 +66,25 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
     <svg viewBox="0 0 300 300" className="h-auto w-full max-w-[380px]" role="img" aria-label="چرخ ماه‌های تولد">
       <defs>
         <linearGradient id="goldArc" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#e0c285" />
-          <stop offset="100%" stopColor="#b8904a" />
+          <stop offset="0%" style={{ stopColor: "var(--gold-hi)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--gold-lo)" }} />
         </linearGradient>
       </defs>
-      <circle cx={cx} cy={cy} r={rOuter + 2} fill="#ffffff" stroke="rgba(200,162,94,0.45)" strokeWidth="1.5" />
-      <circle cx={cx} cy={cy} r={rOuter - 4} fill="none" stroke="rgba(200,162,94,0.25)" strokeWidth="1" />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={rOuter + 2}
+        style={{ fill: "var(--card)", stroke: "color-mix(in srgb, var(--gold) 45%, transparent)" }}
+        strokeWidth="1.5"
+      />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={rOuter - 4}
+        fill="none"
+        style={{ stroke: "color-mix(in srgb, var(--gold) 25%, transparent)" }}
+        strokeWidth="1"
+      />
 
       {Array.from({ length: months }).map((_, i) => {
         const isActive = i === active;
@@ -92,10 +105,12 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
           <g key={i} onClick={() => onPick(i)} style={{ cursor: "pointer" }} className="outline-none">
             <path
               d={`M ${x0} ${y0} A ${rOuter} ${rOuter} 0 0 1 ${x1} ${y1} L ${x2} ${y2} A ${rInner} ${rInner} 0 0 0 ${x3} ${y3} Z`}
-              fill={isActive ? "url(#goldArc)" : "#ffffff"}
-              stroke={isActive ? "rgba(184,144,74,0.8)" : "rgba(221,214,196,0.9)"}
+              style={{
+                fill: isActive ? "url(#goldArc)" : "var(--card)",
+                stroke: isActive ? "color-mix(in srgb, var(--gold) 80%, transparent)" : "color-mix(in srgb, var(--border) 90%, transparent)",
+                transition: "fill 0.35s ease, stroke 0.35s ease",
+              }}
               strokeWidth={isActive ? 1.5 : 1}
-              style={{ transition: "fill 0.35s ease" }}
             />
             <text
               x={lx}
@@ -104,8 +119,11 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
               dominantBaseline="middle"
               fontSize={isActive ? 15 : 12.5}
               fontWeight={isActive ? 900 : 600}
-              fill={isActive ? "#ffffff" : "#3f5148"}
-              style={{ transition: "all 0.3s ease", userSelect: "none" }}
+              style={{
+                fill: isActive ? "var(--primary-foreground)" : "var(--muted-foreground)",
+                transition: "all 0.3s ease",
+                userSelect: "none",
+              }}
             >
               {ZODIAC_NAMES[i]}
             </text>
@@ -114,8 +132,22 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
       })}
 
       {/* center disc */}
-      <circle cx={cx} cy={cy} r={rInner - 10} fill="#0e3f37" stroke="rgba(200,162,94,0.4)" strokeWidth="1.2" />
-      <circle cx={cx} cy={cy} r={rInner - 22} fill="none" stroke="rgba(200,162,94,0.35)" strokeWidth="1" strokeDasharray="3 4" />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={rInner - 10}
+        style={{ fill: "var(--primary)", stroke: "color-mix(in srgb, var(--gold) 40%, transparent)" }}
+        strokeWidth="1.2"
+      />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={rInner - 22}
+        fill="none"
+        style={{ stroke: "color-mix(in srgb, var(--gold) 35%, transparent)" }}
+        strokeWidth="1"
+        strokeDasharray="3 4"
+      />
 
       {/* zodiac glyph */}
       <AnimatePresence mode="wait">
@@ -127,12 +159,14 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
           dominantBaseline="middle"
           fontSize="64"
           fontWeight="700"
-          fill={GOLD}
           initial={{ opacity: 0, scale: 0.6 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.6 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          style={{ fontFamily: "'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif" }}
+          style={{
+            fill: "var(--gold)",
+            fontFamily: "'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif",
+          }}
         >
           {glyph}
         </motion.text>
@@ -145,13 +179,11 @@ function ZodiacWheel({ active, onPick }: { active: number; onPick: (i: number) =
         [cx + 30, cy + 42, 0.6],
         [cx - 34, cy + 38, 0.5],
       ].map(([sx, sy, so], i) => (
-        <circle key={i} cx={sx} cy={sy} r={1.6} fill={GOLD} opacity={so} />
+        <circle key={i} cx={sx} cy={sy} r={1.6} style={{ fill: "var(--gold)" }} opacity={so} />
       ))}
     </svg>
   );
 }
-
-const GOLD = "#c8a25e";
 
 export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
   const [active, setActive] = useState(8); // آذر
@@ -231,7 +263,7 @@ export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
 
           {/* details — left side in RTL */}
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold text-[#8a6d3a]">
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold text-metal-ink">
               <Sparkles className="h-3.5 w-3.5" />
               سنگ ماه تولد
             </span>
@@ -270,7 +302,7 @@ export function BirthstoneWheel({ months }: { months: BirthMonthLite[] }) {
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   {traits.map((t) => (
-                    <span key={t} className="rounded-full border border-gold/40 bg-gold/10 px-3.5 py-1.5 text-[12px] font-bold text-[#8a6d3a]">
+                    <span key={t} className="rounded-full border border-gold/40 bg-gold/10 px-3.5 py-1.5 text-[12px] font-bold text-metal-ink">
                       {t}
                     </span>
                   ))}

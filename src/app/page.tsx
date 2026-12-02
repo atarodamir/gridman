@@ -66,12 +66,12 @@ export default async function HomePage() {
       />
       <section className="mx-auto max-w-7xl px-4 pb-12 lg:px-6">
         <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-          <div className="order-2 lg:order-1 lg:sticky lg:top-24">
+          <div className="order-2 min-w-0 lg:order-1 lg:sticky lg:top-24">
             <div className="rounded-[2rem] border border-gold/40 bg-gradient-to-b from-gold/10 to-card p-6 stone-shadow">
               <RingSizer />
             </div>
           </div>
-          <div className="order-1 lg:order-2">
+          <div className="order-1 min-w-0 lg:order-2">
             <ProductRail
               title="رینگ‌های سنگی"
               subtitle="رینگ تمام‌سنگ تراش‌خورده از یکپارچه سنگ طبیعی"

@@ -80,7 +80,7 @@ export default async function BirthMonthPage() {
                   aria-label={`سنگ ماه تولد ${monthTitle}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10 text-base font-black text-gold-foreground text-[#8a6d3a]">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gold/40 bg-gold/10 text-base font-black text-gold-foreground text-metal-ink">
                       {faNum(m.monthNo)}
                     </span>
                     <div className="flex flex-col items-end">
@@ -112,7 +112,7 @@ export default async function BirthMonthPage() {
                     {traits.slice(0, 3).map((t) => (
                       <span
                         key={t}
-                        className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[10.5px] font-bold text-[#8a6d3a]"
+                        className="rounded-full border border-gold/30 bg-gold/10 px-2.5 py-1 text-[10.5px] font-bold text-metal-ink"
                       >
                         {t}
                       </span>

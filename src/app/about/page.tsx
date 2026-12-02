@@ -39,19 +39,19 @@ const STATS = [
 const BRANCHES = [
   {
     title: "شعبه تک‌فروشی تهران",
-    address: "بزرگراه ستاری شمال، مجتمع تجاری کوروش، طبقه ۱+، واحد ۱۰",
+    address: "تهران، خیابان ولیعصر، بالاتر از پارک ساعی، برج تجاری آرین، طبقه دوم، واحد ۲۰۴",
   },
   {
     title: "شعبه پخش عمده (بازار بزرگ)",
-    address: "ناصرخسرو، کوچه مروی، پاساژ رضا، طبقه همکف، واحد ۱۳۷",
+    address: "تهران، خیابان جمهوری، نبش خیابان حافظ، پاساژ گلستان، طبقه اول، واحد ۱۲",
   },
   {
     title: "شعبه دوم پخش عمده",
-    address: "ناصرخسرو، کوچه مروی، پاساژ رضا، طبقه اول، واحد ۱۷۳",
+    address: "تهران، خیابان جمهوری، پاساژ گلستان، طبقه دوم، واحد ۲۵",
   },
   {
     title: "دفتر مرکزی",
-    address: "تهران، شهرک اکباتان، خیابان نفیسی",
+    address: "تهران، سعادت‌آباد، بلوار دریا، خیابان صراف‌ها، پلاک ۴۸",
   },
 ];
 
@@ -151,7 +151,7 @@ export default function AboutPage() {
                 </span>
                 <p className="text-3xl font-black text-primary lg:text-4xl">
                   {faNum(s.value)}
-                  <span className="mr-1.5 text-base font-extrabold text-[#8a6d3a]">{s.suffix}</span>
+                  <span className="mr-1.5 text-base font-extrabold text-metal-ink">{s.suffix}</span>
                 </p>
                 <p className="text-[12.5px] font-bold leading-6 text-muted-foreground">{s.label}</p>
               </div>
@@ -166,7 +166,7 @@ export default function AboutPage() {
           <div className="mb-6 text-center">
             <h2 className="text-2xl font-black text-foreground sm:text-[28px]">شعبه‌های سنگ آرا</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              برای دیدن سنگ‌ها از نزدیک، مهمان ما باش؛ در بازار بزرگ تهران یا مجتمع کوروش.
+              برای دیدن سنگ‌ها از نزدیک، مهمان ما باش؛ در شعبه ولیعصر یا بازار بزرگ تهران.
             </p>
             <span className="mx-auto mt-3 block h-[3px] w-14 rounded-full bg-gradient-to-l from-gold to-gold/20" />
           </div>
@@ -185,18 +185,11 @@ export default function AboutPage() {
                 <p className="text-[13px] leading-7 text-muted-foreground">{b.address}</p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-2">
                   <a
-                    href="tel:02144636169"
-                    className="flex items-center gap-1.5 rounded-full border border-border/60 bg-cream-deep px-3.5 py-2 text-[12px] font-bold text-foreground transition-colors hover:border-gold/50 hover:text-[#8a6d3a]"
+                    href="tel:09394466892"
+                    className="flex items-center gap-1.5 rounded-full border border-border/60 bg-cream-deep px-3.5 py-2 text-[12px] font-bold text-foreground transition-colors hover:border-gold/50 hover:text-metal-ink"
                   >
                     <Phone className="h-3.5 w-3.5 text-gold" />
-                    <span dir="ltr" className="font-num">02144636169</span>
-                  </a>
-                  <a
-                    href="tel:09122281192"
-                    className="flex items-center gap-1.5 rounded-full border border-border/60 bg-cream-deep px-3.5 py-2 text-[12px] font-bold text-foreground transition-colors hover:border-gold/50 hover:text-[#8a6d3a]"
-                  >
-                    <Phone className="h-3.5 w-3.5 text-gold" />
-                    <span dir="ltr" className="font-num">09122281192</span>
+                    <span dir="ltr" className="font-num">09394466892</span>
                   </a>
                 </div>
               </div>

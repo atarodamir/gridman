@@ -131,7 +131,7 @@ export default async function BirthMonthDetailPage({ params }: PageProps) {
                 </div>
                 <div className="flex flex-1 flex-col gap-2 text-center sm:text-right">
                   <h3 className="text-lg font-black text-foreground">{s.name}</h3>
-                  <span className="mx-auto w-fit rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] font-bold text-[#8a6d3a] sm:mx-0 sm:w-fit">
+                  <span className="mx-auto w-fit rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11.5px] font-bold text-metal-ink sm:mx-0 sm:w-fit">
                     {s.chakra}
                   </span>
                   <p className="line-clamp-3 text-[13px] leading-6 text-muted-foreground">{s.description}</p>

@@ -11,7 +11,7 @@ export function PropertiesCloud({ properties }: { properties: PropertyLite[] }) 
     <section className="mx-auto max-w-7xl px-4 py-12 lg:px-6">
       <div className="rounded-[2rem] border border-border/60 bg-card p-6 stone-shadow sm:p-10">
         <div className="mb-6 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold text-[#8a6d3a]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-xs font-bold text-metal-ink">
             <Sparkles className="h-3.5 w-3.5" />
             خواص سنگ‌ها
           </span>
@@ -33,7 +33,7 @@ export function PropertiesCloud({ properties }: { properties: PropertyLite[] }) 
                 href={`/products?property=${p.slug}`}
                 className={`inline-block rounded-full border px-4 py-2 text-[13px] font-bold transition-all hover:-translate-y-0.5 hover:shadow-md ${
                   i % 3 === 0
-                    ? "border-gold/50 bg-gold/10 text-[#8a6d3a] hover:bg-gold/20"
+                    ? "border-gold/50 bg-gold/10 text-metal-ink hover:bg-gold/20"
                     : i % 3 === 1
                       ? "border-border bg-cream-deep text-foreground hover:border-primary/40 hover:text-primary"
                       : "border-primary/30 bg-accent text-primary hover:bg-accent/80"

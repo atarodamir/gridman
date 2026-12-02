@@ -246,7 +246,7 @@ export function ProductDetail({ slug }: { slug: string }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-[13px]">
-            <span className="flex items-center gap-1 rounded-full bg-gold/10 px-3 py-1.5 font-bold text-[#8a6d3a]">
+            <span className="flex items-center gap-1 rounded-full bg-gold/10 px-3 py-1.5 font-bold text-metal-ink">
               <Star className="h-4 w-4 fill-gold text-gold" />
               <span className="font-num">{avgRating.toLocaleString("fa-IR", { maximumFractionDigits: 1 })}</span>
               <span className="text-muted-foreground">({faNum(p.reviews.length)} نظر)</span>
@@ -264,7 +264,7 @@ export function ProductDetail({ slug }: { slug: string }) {
                 ) : null}
                 <span className="text-2xl font-black font-num text-primary">{formatPriceToman(p.price)}</span>
               </div>
-              <span className={cn("rounded-full px-3 py-1.5 text-[12px] font-bold", p.stock > 5 ? "bg-accent text-primary" : "bg-gold/15 text-[#8a6d3a]")}>
+              <span className={cn("rounded-full px-3 py-1.5 text-[12px] font-bold", p.stock > 5 ? "bg-accent text-primary" : "bg-gold/15 text-metal-ink")}>
                 {p.stock > 5 ? "موجود در انبار" : `تنها ${faNum(p.stock)} عدد باقی مانده`}
               </span>
             </div>
@@ -334,7 +334,7 @@ export function ProductDetail({ slug }: { slug: string }) {
                 {p.stone && (
                   <Link
                     href={`/products?stone=${p.stone.slug}`}
-                    className="flex items-center gap-2 rounded-full border border-gold/50 bg-gold/10 px-3.5 py-1.5 text-[12px] font-extrabold text-[#8a6d3a] transition-colors hover:bg-gold/20"
+                    className="flex items-center gap-2 rounded-full border border-gold/50 bg-gold/10 px-3.5 py-1.5 text-[12px] font-extrabold text-metal-ink transition-colors hover:bg-gold/20"
                   >
                     <span className="h-3.5 w-3.5 rounded-full" style={{ background: p.stone.color }} />
                     سنگ {p.stone.name}
@@ -366,7 +366,7 @@ export function ProductDetail({ slug }: { slug: string }) {
               )}
               <Link
                 href="/bracelet-builder"
-                className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-gold/60 bg-gold/5 py-3 text-[13px] font-extrabold text-[#8a6d3a] transition-colors hover:bg-gold/15"
+                className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-gold/60 bg-gold/5 py-3 text-[13px] font-extrabold text-metal-ink transition-colors hover:bg-gold/15"
               >
                 <Sparkles className="h-4 w-4" />
                 دستبند اختصاصی با این سنگ بساز

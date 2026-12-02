@@ -69,7 +69,7 @@ export function StoneExplorer({ stones }: { stones: StoneExplorerItem[] }) {
               <div className="flex flex-col items-center gap-1.5">
                 <h3 className="text-[16px] font-black text-foreground transition-colors group-hover:text-primary">{s.name}</h3>
                 {s.chakra && (
-                  <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-bold text-[#8a6d3a]">
+                  <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-bold text-metal-ink">
                     {s.chakra}
                   </span>
                 )}

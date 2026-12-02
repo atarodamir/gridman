@@ -72,7 +72,7 @@ export default async function PropertiesPage() {
                       href={`/products?property=${p.slug}`}
                       className={`inline-block rounded-full border px-4 py-2 text-[13px] font-bold transition-all hover:-translate-y-0.5 hover:shadow-md ${
                         i % 3 === 0
-                          ? "border-gold/50 bg-gold/10 text-[#8a6d3a] hover:bg-gold/20"
+                          ? "border-gold/50 bg-gold/10 text-metal-ink hover:bg-gold/20"
                           : i % 3 === 1
                             ? "border-border bg-cream-deep text-foreground hover:border-primary/40 hover:text-primary"
                             : "border-primary/30 bg-accent text-primary hover:bg-accent/80"
